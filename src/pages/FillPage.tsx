@@ -5,7 +5,7 @@ import { draftsRepo } from '../storage/draftsRepo.ts';
 import { submissionsRepo } from '../storage/submissionsRepo.ts';
 import { syncPending } from '../sync/syncEngine.ts';
 import { requestBackgroundSync } from '../sync/triggers.ts';
-import { validateValues, type FieldErrors } from '../lib/validation.ts';
+import { coerceValues, validateValues, type FieldErrors } from '../lib/validation.ts';
 import { navigate } from '../lib/router.ts';
 import { errorMessage, formatTime } from '../lib/format.ts';
 import { FieldInput } from '../components/fields/FieldInput.tsx';
@@ -48,6 +48,17 @@ export function FillPage({ templateId }: { templateId: string }) {
       cancelled = true;
     };
   }, [templateId]);
+
+  // Si la plantilla cambió de tipo un campo (p. ej. opción única → múltiple), adapta lo ya capturado en el borrador.
+  useEffect(() => {
+    if (!template || !ready) return;
+    const coerced = coerceValues(template.fields, valuesRef.current);
+    if (JSON.stringify(coerced) !== JSON.stringify(valuesRef.current)) {
+      valuesRef.current = coerced;
+      dirty.current = true;
+      setValues(coerced);
+    }
+  }, [template, ready]);
 
   const flush = useCallback(async () => {
     if (!dirty.current || submitted.current) return;
@@ -110,7 +121,14 @@ export function FillPage({ templateId }: { templateId: string }) {
     dirty.current = false;
     submitted.current = true; // evita que el autoguardado reviva el borrador
     try {
-      await submissionsRepo.create(template, valuesRef.current); // cola local, sin red
+      // Tiempo límite: si IndexedDB se bloquea (p. ej. otra pestaña con una versión vieja abierta)
+      // se avisa en vez de quedarse en "Guardando…" para siempre.
+      await Promise.race([
+        submissionsRepo.create(template, valuesRef.current), // cola local, sin red
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Tiempo agotado al guardar. Cierra otras pestañas o ventanas de la app y vuelve a intentar.')), 15_000),
+        ),
+      ]);
       setDone(true);
       void requestBackgroundSync(); // por si se cierra la app antes de tener red
       if (navigator.onLine) void syncPending(); // con red: sube enseguida, sin bloquear la UI

@@ -37,13 +37,15 @@ export const submissionsRepo = {
       status: 'pending',
       attempts: 0,
     };
-    await db.transaction('rw', db.submissions, db.drafts, db.media, async () => {
-      for (const mediaId of collectMediaIds(template.fields, values)) {
-        await db.media.update(mediaId, { ownerId: sub.id });
-      }
-      await db.submissions.add(sub);
-      await db.drafts.delete(template.id);
-    });
+    const mediaIds = collectMediaIds(template.fields, values);
+    // Callback sin async/await: todas las operaciones se encolan a la vez dentro de la misma transacción.
+    await db.transaction('rw', db.submissions, db.drafts, db.media, () =>
+      Promise.all([
+        db.submissions.add(sub),
+        db.drafts.delete(template.id),
+        ...mediaIds.map((mediaId) => db.media.update(mediaId, { ownerId: sub.id })),
+      ]),
+    );
     return sub;
   },
 

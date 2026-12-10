@@ -76,7 +76,16 @@ export function FieldInput({ field, value, error, ownerId, onChange }: Props) {
       control = <input {...common} className={cls} type="date" value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value)} />;
       break;
     case 'select':
-      control = (
+      control = field.display === 'dropdown' ? (
+        <select {...common} className={cls} value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value)}>
+          <option value="">Selecciona…</option>
+          {options.map((o) => (
+            <option key={o} value={o}>
+              {o}
+            </option>
+          ))}
+        </select>
+      ) : (
         <div id={id} role="radiogroup" aria-labelledby={`${id}-label`} className="space-y-1">
           {options.map((o) => (
             <label key={o} className="flex items-center gap-2 py-1">

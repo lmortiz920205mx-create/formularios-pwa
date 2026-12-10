@@ -68,6 +68,20 @@ export function validateValues(fields: FormField[], values: FormValues): FieldEr
   return errors;
 }
 
+/**
+ * Adapta un borrador a la definición actual de los campos: si un campo pasó de opción única a
+ * selección múltiple (o al revés) conserva lo ya capturado en vez de marcarlo como inválido.
+ */
+export function coerceValues(fields: FormField[], values: FormValues): FormValues {
+  const out: FormValues = { ...values };
+  for (const f of fields) {
+    const v = out[f.id];
+    if (f.type === 'checkbox' && typeof v === 'string') out[f.id] = v === '' ? [] : [v];
+    else if (f.type === 'select' && Array.isArray(v)) out[f.id] = v[0] ?? '';
+  }
+  return out;
+}
+
 /** Limpia y tipa los valores antes de guardarlos (texto recortado, números como `number`, valores huérfanos fuera). */
 export function normalizeValues(fields: FormField[], values: FormValues): FormValues {
   const out: FormValues = {};

@@ -8,6 +8,8 @@ import type { FormField } from '../types.ts';
  * (tipo_proceso, seccion_electoral, mesas_si_no, ...), así una respuesta de la PWA
  * se puede convertir a una fila del CSV sin renombrar nada.
  */
+/** Súbela cuando cambie `anexo2Fields`: la app actualiza la plantilla ya instalada en cada dispositivo. */
+export const ANEXO2_VERSION = 2;
 export const ANEXO2_ID = 'anexo2-recopilacion-domicilios';
 export const ANEXO2_NAME = 'Anexo 2 - Recopilación y Verificación de Domicilios para Casillas';
 export const ANEXO2_DESCRIPTION =
@@ -39,7 +41,7 @@ export const anexo2Fields: FormField[] = [
   pick('organo', 'Órgano / Instancia', ['JUNTA DISTRITAL EJECUTIVA', 'CONSEJO DISTRITAL', 'SUPERVISIÓN JUNTA LOCAL EJECUTIVA', 'SUPERVISIÓN CONSEJO LOCAL'], true),
   pick('actividad', 'Actividad', ['Recorridos', 'Visitas de examinación', 'Recorridos JL', 'Visitas de supervisión CL'], true),
   { id: 'fecha', type: 'date', label: 'Fecha de visita', required: true },
-  pick('entidad', 'Entidad federativa', ENTIDADES, true),
+  pick('entidad', 'Entidad federativa', ENTIDADES, true, { display: 'dropdown' }),
   text('junta_numero', 'Junta Local / Distrital Ejecutiva (Número)', true, { maxLength: 10 }),
   text('distrito_local', 'Distrito Local', true, { maxLength: 10 }),
   text('seccion_electoral', 'Sección Electoral', true, { maxLength: 10 }),
@@ -49,7 +51,7 @@ export const anexo2Fields: FormField[] = [
   text('coordenadas', 'Coordenadas de geolocalización', true, { help: 'Pega desde Google Maps o GPS. Ej: 26.907457, -101.414449', maxLength: 60 }),
 
   section('s_casilla', 'Datos de la Casilla y Domicilio Propuesto'),
-  pick('tipo_casilla', 'Tipo de Casilla previsto a instalar', ['Básica', 'Contigua', 'Extraordinaria', 'Especial'], true),
+  multi('tipo_casilla', 'Tipo de Casilla previsto a instalar', ['Básica', 'Contigua', 'Extraordinaria', 'Especial'], true, { help: 'Puedes marcar más de una (por ejemplo Básica y Contigua).' }),
   pick('tipo_domicilio', 'Tipo de Domicilio', ['Escuela', 'Lugar Público', 'Oficina Pública', 'Domicilio Particular'], true),
   yn('uso_anterior', '1. ¿Se utilizó este inmueble en el Proceso Electoral o de participación ciudadana inmediato anterior?'),
 

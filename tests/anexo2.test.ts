@@ -38,3 +38,20 @@ test('una respuesta completa mínima valida sin errores', () => {
   }
   assert.deepEqual(validateValues(anexo2Fields, v), {});
 });
+
+import { coerceValues } from '../src/lib/validation.ts';
+
+test('Tipo de casilla permite marcar varias; Entidad es lista desplegable', () => {
+  const tc = anexo2Fields.find((f) => f.id === 'tipo_casilla')!;
+  assert.equal(tc.type, 'checkbox');
+  assert.deepEqual(validateValues([tc], { tipo_casilla: ['Básica', 'Contigua'] }), {});
+  const ent = anexo2Fields.find((f) => f.id === 'entidad')!;
+  assert.equal(ent.type, 'select');
+  assert.equal(ent.display, 'dropdown');
+});
+
+test('un borrador viejo (texto) se adapta a selección múltiple', () => {
+  const tc = anexo2Fields.find((f) => f.id === 'tipo_casilla')!;
+  assert.deepEqual(coerceValues([tc], { tipo_casilla: 'Básica' }), { tipo_casilla: ['Básica'] });
+  assert.deepEqual(validateValues([tc], coerceValues([tc], { tipo_casilla: 'Básica' })), {});
+});

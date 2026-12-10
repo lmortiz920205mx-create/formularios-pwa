@@ -33,3 +33,8 @@ test('formato de valores: ";" en múltiples, "Otro:" y comillas escapadas', () =
   assert.ok(csv.includes('"Calle ""A"", #5\nCol. Centro"'));
   assert.ok(csv.includes('"2026/12/09 16:43:11"'));
 });
+
+test('varios tipos de casilla salen separados por ";"', () => {
+  const csv = buildAnexo2Csv([{ createdAt: Date.now(), values: { tipo_casilla: ['Básica', 'Contigua'] } }]);
+  assert.ok(csv.includes('"Básica;Contigua"'));
+});

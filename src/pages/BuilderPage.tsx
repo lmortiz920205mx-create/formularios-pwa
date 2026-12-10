@@ -76,6 +76,7 @@ export function BuilderPage({ templateId }: { templateId?: string }) {
       if (f.type === 'select' || f.type === 'checkbox') {
         out.options = (optionsText ?? '').split('\n').map((o) => o.trim()).filter(Boolean);
       } else delete out.options;
+      if (f.type !== 'select' || !out.display) delete out.display;
       if (f.type !== 'text') delete out.format;
       if (f.type !== 'text' && f.type !== 'textarea') delete out.maxLength;
       if (f.type !== 'number') {
@@ -146,6 +147,17 @@ export function BuilderPage({ templateId }: { templateId?: string }) {
               <div>
                 <label htmlFor={`opt-${f.id}`} className="mb-1 block text-sm font-medium">Opciones (una por línea)</label>
                 <textarea id={`opt-${f.id}`} rows={4} className="input" value={f.optionsText ?? ''} onChange={(e) => update(f.id, { optionsText: e.target.value })} />
+                {f.type === 'select' && (
+                  <label className="mt-2 flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4"
+                      checked={f.display === 'dropdown'}
+                      onChange={(e) => update(f.id, { display: e.target.checked ? 'dropdown' : undefined })}
+                    />
+                    Mostrar como lista desplegable
+                  </label>
+                )}
               </div>
             )}
 

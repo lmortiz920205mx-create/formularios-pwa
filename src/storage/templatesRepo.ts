@@ -46,6 +46,13 @@ export const templatesRepo = {
     return templatesRepo.save({ id: ANEXO2_ID, name: ANEXO2_NAME, description: ANEXO2_DESCRIPTION, fields: anexo2Fields });
   },
 
+  /** Actualiza los campos de la plantilla Anexo 2 ya instalada (conserva id, nombre y respuestas enviadas). */
+  async upgradeAnexo2(): Promise<void> {
+    const existing = await db.templates.get(ANEXO2_ID);
+    if (!existing) return; // si la borraron a propósito, no reaparece sola
+    await templatesRepo.save({ id: ANEXO2_ID, name: existing.name, description: existing.description, fields: anexo2Fields });
+  },
+
   async seedExample(): Promise<FormTemplate> {
     return templatesRepo.save({
       name: 'Inspección de sitio (ejemplo)',

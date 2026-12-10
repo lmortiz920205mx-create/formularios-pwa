@@ -20,6 +20,8 @@ export interface FormField {
   help?: string;
   /** select (opción única) y checkbox (múltiple) */
   options?: string[];
+  /** select: 'dropdown' = lista desplegable en vez de botones de opción */
+  display?: 'dropdown';
   /** text */
   format?: TextFormat;
   /** text / textarea */

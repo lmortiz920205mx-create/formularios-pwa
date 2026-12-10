@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { db } from './storage/db.ts';
+import { ANEXO2_VERSION } from './data/anexo2.ts';
 import { templatesRepo } from './storage/templatesRepo.ts';
 import { errorMessage } from './lib/format.ts';
 import './index.css';
@@ -30,6 +31,11 @@ async function boot() {
     if (!localStorage.getItem('anexo2-installed')) {
       await templatesRepo.installAnexo2();
       localStorage.setItem('anexo2-installed', '1');
+    }
+    // Si la definición del Anexo 2 cambió en esta versión de la app, actualiza la copia local.
+    if (localStorage.getItem('anexo2-version') !== String(ANEXO2_VERSION)) {
+      await templatesRepo.upgradeAnexo2();
+      localStorage.setItem('anexo2-version', String(ANEXO2_VERSION));
     }
   } catch {
     /* no es crítico: queda el botón "Cargar Anexo 2" */
