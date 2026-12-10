@@ -1,0 +1,220 @@
+import { useEffect, useState } from 'react';
+import { templatesRepo } from '../storage/templatesRepo.ts';
+import { uid } from '../lib/id.ts';
+import { navigate } from '../lib/router.ts';
+import { errorMessage } from '../lib/format.ts';
+import { hasTemplateErrors, validateTemplate, type TemplateErrors } from '../lib/validation.ts';
+import { Button, EmptyState, ErrorBox, Spinner } from '../components/ui.tsx';
+import type { FieldType, FormField, TextFormat } from '../types.ts';
+
+type BuilderField = FormField & { optionsText?: string };
+
+const TYPE_LABELS: Record<FieldType, string> = {
+  text: 'Texto corto',
+  textarea: 'Párrafo',
+  number: 'Número',
+  select: 'Selección única',
+  checkbox: 'Casillas (múltiple)',
+  date: 'Fecha',
+  signature: 'Firma',
+  photo: 'Foto',
+  section: 'Sección (título)',
+};
+
+const newField = (type: FieldType): BuilderField => ({
+  id: uid(),
+  type,
+  label: '',
+  required: false,
+  ...(type === 'select' || type === 'checkbox' ? { optionsText: '' } : {}),
+});
+
+export function BuilderPage({ templateId }: { templateId?: string }) {
+  const [loading, setLoading] = useState(Boolean(templateId));
+  const [notFound, setNotFound] = useState(false);
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [fields, setFields] = useState<BuilderField[]>([]);
+  const [errors, setErrors] = useState<TemplateErrors>({ fields: {} });
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!templateId) return;
+    let cancelled = false;
+    templatesRepo
+      .get(templateId)
+      .then((t) => {
+        if (cancelled) return;
+        if (!t) return setNotFound(true);
+        setName(t.name);
+        setDescription(t.description ?? '');
+        setFields(t.fields.map((f) => ({ ...f, optionsText: f.options?.join('\n') })));
+      })
+      .catch((e) => !cancelled && setSaveError(errorMessage(e)))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [templateId]);
+
+  const update = (id: string, patch: Partial<BuilderField>) =>
+    setFields((fs) => fs.map((f) => (f.id === id ? { ...f, ...patch } : f)));
+  const move = (i: number, dir: -1 | 1) =>
+    setFields((fs) => {
+      const j = i + dir;
+      if (j < 0 || j >= fs.length) return fs;
+      const copy = [...fs];
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+      return copy;
+    });
+
+  const save = async () => {
+    // Convierte el texto de opciones (una por línea) a arreglo y limpia atributos que no aplican al tipo.
+    const clean: FormField[] = fields.map(({ optionsText, ...f }) => {
+      const out: FormField = { ...f, label: f.label.trim(), required: f.type === 'section' ? false : f.required };
+      if (f.type === 'select' || f.type === 'checkbox') {
+        out.options = (optionsText ?? '').split('\n').map((o) => o.trim()).filter(Boolean);
+      } else delete out.options;
+      if (f.type !== 'text') delete out.format;
+      if (f.type !== 'text' && f.type !== 'textarea') delete out.maxLength;
+      if (f.type !== 'number') {
+        delete out.min;
+        delete out.max;
+      }
+      return out;
+    });
+
+    const errs = validateTemplate(name, clean);
+    setErrors(errs);
+    if (hasTemplateErrors(errs)) return;
+
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await templatesRepo.save({ id: templateId, name, description, fields: clean });
+      navigate('/');
+    } catch (e) {
+      setSaveError(errorMessage(e));
+      setSaving(false);
+    }
+  };
+
+  if (loading) return <Spinner label="Cargando plantilla…" />;
+  if (notFound) return <EmptyState title="Plantilla no encontrada" action={<Button onClick={() => navigate('/')}>Volver</Button>} />;
+
+  const num = (v: string) => (v === '' ? undefined : Number(v));
+
+  return (
+    <div className="space-y-4">
+      <h2 className="text-xl font-semibold">{templateId ? 'Editar plantilla' : 'Nueva plantilla'}</h2>
+
+      <div className="card space-y-3">
+        <div>
+          <label htmlFor="tpl-name" className="mb-1 block text-sm font-medium">Nombre</label>
+          <input id="tpl-name" className={`input ${errors.name ? 'input-error' : ''}`} value={name} onChange={(e) => setName(e.target.value)} />
+          {errors.name && <p role="alert" className="mt-1 text-sm text-red-700">{errors.name}</p>}
+        </div>
+        <div>
+          <label htmlFor="tpl-desc" className="mb-1 block text-sm font-medium">Descripción (opcional)</label>
+          <input id="tpl-desc" className="input" value={description} onChange={(e) => setDescription(e.target.value)} />
+        </div>
+      </div>
+
+      {fields.length === 0 && <EmptyState title="Sin campos" text="Agrega campos con los botones de abajo." />}
+      {errors.general && <ErrorBox>{errors.general}</ErrorBox>}
+
+      <ul className="space-y-3">
+        {fields.map((f, i) => (
+          <li key={f.id} className="card space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">{TYPE_LABELS[f.type]}</span>
+              <div className="flex gap-1">
+                <Button aria-label="Subir campo" disabled={i === 0} onClick={() => move(i, -1)}>↑</Button>
+                <Button aria-label="Bajar campo" disabled={i === fields.length - 1} onClick={() => move(i, 1)}>↓</Button>
+                <Button variant="ghost" onClick={() => setFields((fs) => fs.filter((x) => x.id !== f.id))}>Quitar</Button>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor={`lbl-${f.id}`} className="mb-1 block text-sm font-medium">Etiqueta</label>
+              <input id={`lbl-${f.id}`} className={`input ${errors.fields[f.id] ? 'input-error' : ''}`} value={f.label} onChange={(e) => update(f.id, { label: e.target.value })} />
+              {errors.fields[f.id] && <p role="alert" className="mt-1 text-sm text-red-700">{errors.fields[f.id]}</p>}
+            </div>
+
+            {(f.type === 'select' || f.type === 'checkbox') && (
+              <div>
+                <label htmlFor={`opt-${f.id}`} className="mb-1 block text-sm font-medium">Opciones (una por línea)</label>
+                <textarea id={`opt-${f.id}`} rows={4} className="input" value={f.optionsText ?? ''} onChange={(e) => update(f.id, { optionsText: e.target.value })} />
+              </div>
+            )}
+
+            {f.type === 'text' && (
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor={`fmt-${f.id}`} className="mb-1 block text-sm font-medium">Formato</label>
+                  <select id={`fmt-${f.id}`} className="input" value={f.format ?? 'none'} onChange={(e) => update(f.id, { format: e.target.value as TextFormat })}>
+                    <option value="none">Libre</option>
+                    <option value="email">Correo</option>
+                    <option value="phone">Teléfono</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor={`max-${f.id}`} className="mb-1 block text-sm font-medium">Máx. caracteres</label>
+                  <input id={`max-${f.id}`} type="number" min={1} className="input" value={f.maxLength ?? ''} onChange={(e) => update(f.id, { maxLength: num(e.target.value) })} />
+                </div>
+              </div>
+            )}
+
+            {f.type === 'textarea' && (
+              <div>
+                <label htmlFor={`max-${f.id}`} className="mb-1 block text-sm font-medium">Máx. caracteres</label>
+                <input id={`max-${f.id}`} type="number" min={1} className="input" value={f.maxLength ?? ''} onChange={(e) => update(f.id, { maxLength: num(e.target.value) })} />
+              </div>
+            )}
+
+            {f.type === 'number' && (
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor={`min-${f.id}`} className="mb-1 block text-sm font-medium">Mínimo</label>
+                  <input id={`min-${f.id}`} type="number" className="input" value={f.min ?? ''} onChange={(e) => update(f.id, { min: num(e.target.value) })} />
+                </div>
+                <div>
+                  <label htmlFor={`maxn-${f.id}`} className="mb-1 block text-sm font-medium">Máximo</label>
+                  <input id={`maxn-${f.id}`} type="number" className="input" value={f.max ?? ''} onChange={(e) => update(f.id, { max: num(e.target.value) })} />
+                </div>
+              </div>
+            )}
+
+            {f.type !== 'section' && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" className="h-5 w-5" checked={f.required} onChange={(e) => update(f.id, { required: e.target.checked })} />
+                Obligatorio
+              </label>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      <div className="card">
+        <p className="mb-2 text-sm font-medium">Agregar campo</p>
+        <div className="flex flex-wrap gap-2">
+          {(Object.keys(TYPE_LABELS) as FieldType[]).map((t) => (
+            <Button key={t} onClick={() => setFields((fs) => [...fs, newField(t)])}>
+              + {TYPE_LABELS[t]}
+            </Button>
+          ))}
+        </div>
+      </div>
+
+      {saveError && <ErrorBox>{saveError}</ErrorBox>}
+
+      <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-slate-200 bg-white/95 px-4 py-3">
+        <Button variant="primary" className="flex-1" disabled={saving} onClick={() => void save()}>
+          {saving ? 'Guardando…' : 'Guardar plantilla'}
+        </Button>
+        <Button onClick={() => navigate('/')}>Cancelar</Button>
+      </div>
+    </div>
+  );
+}

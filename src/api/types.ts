@@ -1,0 +1,58 @@
+/**
+ * Contrato con el backend. Para conectar uno real basta con implementar `ApiClient`
+ * (ver httpApi.ts) o ajustar las rutas ahí.
+ *
+ *   POST {API_URL}/submissions
+ *     Headers: Idempotency-Key: <submission.id>   (reintentos seguros, sin duplicados)
+ *     Body:    multipart/form-data
+ *                payload       -> JSON (SubmissionPayload sin los Blobs)
+ *                file:<mediaId> -> cada foto/firma
+ *     200/201: { "id": "<id en el servidor>" }
+ *     4xx:     rechazo definitivo (validación) -> la app marca `error` sin reintento automático
+ *     5xx/408/429: error temporal -> reintento automático con backoff
+ */
+export interface UploadFile {
+  mediaId: string;
+  filename: string;
+  mime: string;
+  blob: Blob;
+}
+
+export interface SubmissionPayload {
+  id: string;
+  templateId: string;
+  templateName: string;
+  templateVersion: number;
+  createdAt: number;
+  /** Los campos foto/firma llegan como `{ mediaId }`; el archivo viene en `files`. */
+  values: Record<string, unknown>;
+  files: UploadFile[];
+}
+
+export interface SubmitResult {
+  serverId: string;
+}
+
+export interface ApiClient {
+  submit(payload: SubmissionPayload): Promise<SubmitResult>;
+}
+
+/** No se pudo llegar al servidor (sin red, DNS, timeout). El registro NO se marca como error. */
+export class NetworkError extends Error {
+  constructor(message = 'Sin conexión con el servidor') {
+    super(message);
+    this.name = 'NetworkError';
+  }
+}
+
+/** El servidor respondió con un error HTTP. */
+export class ApiError extends Error {
+  status: number;
+  retryable: boolean;
+  constructor(status: number, message: string, retryable: boolean) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.retryable = retryable;
+  }
+}

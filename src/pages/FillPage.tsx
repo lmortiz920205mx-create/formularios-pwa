@@ -1,0 +1,205 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../storage/db.ts';
+import { draftsRepo } from '../storage/draftsRepo.ts';
+import { submissionsRepo } from '../storage/submissionsRepo.ts';
+import { syncPending } from '../sync/syncEngine.ts';
+import { requestBackgroundSync } from '../sync/triggers.ts';
+import { validateValues, type FieldErrors } from '../lib/validation.ts';
+import { navigate } from '../lib/router.ts';
+import { errorMessage, formatTime } from '../lib/format.ts';
+import { FieldInput } from '../components/fields/FieldInput.tsx';
+import { Button, EmptyState, ErrorBox, Notice, Spinner } from '../components/ui.tsx';
+import { useOnlineStatus } from '../hooks/useOnlineStatus.ts';
+import type { FieldValue, FormValues } from '../types.ts';
+
+export function FillPage({ templateId }: { templateId: string }) {
+  // undefined = cargando, null = no existe
+  const template = useLiveQuery(() => db.templates.get(templateId).then((t) => t ?? null), [templateId]);
+  const online = useOnlineStatus();
+
+  const [values, setValues] = useState<FormValues>({});
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [ready, setReady] = useState(false);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  const valuesRef = useRef<FormValues>({});
+  const dirty = useRef(false);
+  const submitted = useRef(false);
+
+  // Carga del borrador guardado (si se cerró o recargó la pestaña, se retoma donde se quedó).
+  useEffect(() => {
+    let cancelled = false;
+    setReady(false);
+    draftsRepo
+      .get(templateId)
+      .then((d) => {
+        if (cancelled) return;
+        valuesRef.current = d?.values ?? {};
+        setValues(valuesRef.current);
+        setSavedAt(d?.updatedAt ?? null);
+      })
+      .catch((e) => !cancelled && setError(`No se pudo leer el borrador: ${errorMessage(e)}`))
+      .finally(() => !cancelled && setReady(true));
+    return () => {
+      cancelled = true;
+    };
+  }, [templateId]);
+
+  const flush = useCallback(async () => {
+    if (!dirty.current || submitted.current) return;
+    dirty.current = false;
+    try {
+      await draftsRepo.save(templateId, valuesRef.current);
+      setSavedAt(Date.now());
+    } catch (e) {
+      dirty.current = true;
+      setError(`No se pudo guardar el borrador: ${errorMessage(e)}`);
+    }
+  }, [templateId]);
+
+  // Autoguardado con debounce + guardado inmediato al ocultar/cerrar la pestaña o salir de la pantalla.
+  useEffect(() => {
+    if (!dirty.current) return;
+    const t = setTimeout(() => void flush(), 500);
+    return () => clearTimeout(t);
+  }, [values, flush]);
+
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') void flush();
+    };
+    const onPageHide = () => void flush();
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', onPageHide);
+      void flush();
+    };
+  }, [flush]);
+
+  const setValue = (fieldId: string, v: FieldValue) => {
+    valuesRef.current = { ...valuesRef.current, [fieldId]: v };
+    dirty.current = true;
+    setValues(valuesRef.current);
+    setErrors((e) => {
+      if (!e[fieldId]) return e;
+      const { [fieldId]: _drop, ...rest } = e;
+      return rest;
+    });
+  };
+
+  const submit = async () => {
+    if (!template) return;
+    const errs = validateValues(template.fields, valuesRef.current);
+    setErrors(errs);
+    const firstId = template.fields.find((f) => errs[f.id])?.id;
+    if (firstId) {
+      const el = document.getElementById(`field-${firstId}`);
+      el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      el?.focus({ preventScroll: true });
+      return;
+    }
+
+    setSubmitting(true);
+    setError(null);
+    dirty.current = false;
+    submitted.current = true; // evita que el autoguardado reviva el borrador
+    try {
+      await submissionsRepo.create(template, valuesRef.current); // cola local, sin red
+      setDone(true);
+      void requestBackgroundSync(); // por si se cierra la app antes de tener red
+      if (navigator.onLine) void syncPending(); // con red: sube enseguida, sin bloquear la UI
+    } catch (e) {
+      submitted.current = false;
+      dirty.current = true;
+      setError(`No se pudo guardar la respuesta (tu borrador sigue intacto): ${errorMessage(e)}`);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const discardDraft = async () => {
+    if (!confirm('¿Descartar el borrador y empezar de nuevo?')) return;
+    dirty.current = false;
+    await draftsRepo.remove(templateId);
+    await db.media.where('ownerId').equals(templateId).delete();
+    valuesRef.current = {};
+    setValues({});
+    setErrors({});
+    setSavedAt(null);
+  };
+
+  if (template === undefined || !ready) return <Spinner label="Abriendo formulario…" />;
+  if (template === null)
+    return <EmptyState title="Este formulario ya no existe" action={<Button onClick={() => navigate('/')}>Volver</Button>} />;
+
+  if (done) {
+    return (
+      <div className="space-y-4">
+        <Notice>
+          <p className="font-semibold">Respuesta guardada en este dispositivo.</p>
+          <p>
+            {online
+              ? 'Se está enviando al servidor; puedes seguir trabajando.'
+              : 'Sin conexión: quedó en la cola y se enviará sola cuando vuelva internet.'}
+          </p>
+        </Notice>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="primary"
+            onClick={() => {
+              submitted.current = false;
+              valuesRef.current = {};
+              setValues({});
+              setSavedAt(null);
+              setDone(false);
+            }}
+          >
+            Llenar otro
+          </Button>
+          <Button onClick={() => navigate('/responses')}>Ver respuestas</Button>
+          <Button variant="ghost" onClick={() => navigate('/')}>Inicio</Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      className="space-y-5"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <div>
+        <h2 className="text-xl font-semibold">{template.name}</h2>
+        {template.description && <p className="text-sm text-slate-500">{template.description}</p>}
+        <p className="mt-1 text-xs text-slate-400" aria-live="polite">
+          {savedAt ? `Borrador guardado a las ${formatTime(savedAt)}` : 'Los cambios se guardan solos en este dispositivo.'}
+        </p>
+      </div>
+
+      {Object.keys(errors).length > 0 && <ErrorBox>Revisa los campos marcados antes de enviar.</ErrorBox>}
+      {error && <ErrorBox>{error}</ErrorBox>}
+
+      {template.fields.map((f) => (
+        <FieldInput key={f.id} field={f} value={values[f.id]} error={errors[f.id]} ownerId={templateId} onChange={(v) => setValue(f.id, v)} />
+      ))}
+
+      <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-slate-200 bg-white/95 px-4 py-3">
+        <Button type="submit" variant="primary" className="flex-1" disabled={submitting}>
+          {submitting ? 'Guardando…' : online ? 'Enviar' : 'Guardar para enviar después'}
+        </Button>
+        <Button onClick={() => void discardDraft()}>Descartar</Button>
+        <Button variant="ghost" onClick={() => navigate('/')}>Salir</Button>
+      </div>
+    </form>
+  );
+}

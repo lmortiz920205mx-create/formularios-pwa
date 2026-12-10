@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { anexo2Fields, ANEXO2_NAME } from '../src/data/anexo2.ts';
+import { validateTemplate, hasTemplateErrors, validateValues } from '../src/lib/validation.ts';
+
+const questions = anexo2Fields.filter((f) => f.type !== 'section');
+
+test('la plantilla Anexo 2 es válida para el constructor', () => {
+  assert.equal(hasTemplateErrors(validateTemplate(ANEXO2_NAME, anexo2Fields)), false);
+});
+
+test('ids únicos', () => {
+  const ids = anexo2Fields.map((f) => f.id);
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test('estructura esperada: 11 secciones, 61 preguntas del formulario + 3 campos "otro"', () => {
+  assert.equal(anexo2Fields.filter((f) => f.type === 'section').length, 11);
+  assert.equal(questions.length, 64); // 61 columnas del CSV + vias_acceso_otro, companias_otro, alt1_vias_otro
+  const firstPage = questions.slice(0, 12);
+  assert.equal(firstPage.length, 12);
+  assert.equal(firstPage.filter((f) => f.required).length, 11); // solo "UT" es opcional
+});
+
+test('las secciones no exigen ni reciben respuesta', () => {
+  const e = validateValues(anexo2Fields, {});
+  for (const f of anexo2Fields.filter((x) => x.type === 'section')) assert.equal(e[f.id], undefined);
+  assert.ok(e['seccion_electoral']); // obligatoria vacía sí marca error
+});
+
+test('una respuesta completa mínima valida sin errores', () => {
+  const v: Record<string, string | number | string[]> = {};
+  for (const f of questions.filter((q) => q.required)) {
+    if (f.type === 'select') v[f.id] = f.options![0];
+    else if (f.type === 'checkbox') v[f.id] = [f.options![0]];
+    else if (f.type === 'date') v[f.id] = '2026-12-09';
+    else v[f.id] = 'x';
+  }
+  assert.deepEqual(validateValues(anexo2Fields, v), {});
+});

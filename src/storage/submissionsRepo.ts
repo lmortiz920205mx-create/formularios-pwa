@@ -1,0 +1,123 @@
+import { db } from './db.ts';
+import { uid } from '../lib/id.ts';
+import { isMediaRef, normalizeValues } from '../lib/validation.ts';
+import type { FormField, FormTemplate, FormValues, Submission, SyncStatus } from '../types.ts';
+
+export const MAX_AUTO_ATTEMPTS = 5;
+const BACKOFF_BASE_MS = 30_000;
+const BACKOFF_MAX_MS = 60 * 60_000;
+
+export function collectMediaIds(fields: FormField[], values: FormValues): string[] {
+  const ids: string[] = [];
+  for (const f of fields) {
+    const v = values[f.id];
+    if ((f.type === 'photo' || f.type === 'signature') && isMediaRef(v)) ids.push(v.mediaId);
+  }
+  return ids;
+}
+
+export const submissionsRepo = {
+  /**
+   * Guarda la respuesta en la cola (`pending`) y borra el borrador en UNA transacción:
+   * o se hace todo o nada, así nunca se pierde ni se duplica el trabajo del usuario.
+   * No toca la red: funciona igual con o sin conexión.
+   */
+  async create(template: FormTemplate, rawValues: FormValues): Promise<Submission> {
+    const now = Date.now();
+    const values = normalizeValues(template.fields, rawValues);
+    const sub: Submission = {
+      id: uid(),
+      templateId: template.id,
+      templateName: template.name,
+      templateVersion: template.version,
+      fieldsSnapshot: template.fields,
+      values,
+      createdAt: now,
+      updatedAt: now,
+      status: 'pending',
+      attempts: 0,
+    };
+    await db.transaction('rw', db.submissions, db.drafts, db.media, async () => {
+      for (const mediaId of collectMediaIds(template.fields, values)) {
+        await db.media.update(mediaId, { ownerId: sub.id });
+      }
+      await db.submissions.add(sub);
+      await db.drafts.delete(template.id);
+    });
+    return sub;
+  },
+
+  get: (id: string) => db.submissions.get(id),
+
+  async countByStatus(): Promise<Record<SyncStatus, number>> {
+    const statuses: SyncStatus[] = ['pending', 'syncing', 'error', 'synced'];
+    const counts = await Promise.all(statuses.map((s) => db.submissions.where('status').equals(s).count()));
+    return { pending: counts[0], syncing: counts[1], error: counts[2], synced: counts[3] };
+  },
+
+  /** Registros que el motor debe intentar subir ahora, del más antiguo al más nuevo. */
+  async listSyncable(manual: boolean): Promise<Submission[]> {
+    const now = Date.now();
+    const rows = await db.submissions.where('status').anyOf('pending', 'error').sortBy('createdAt');
+    return rows.filter((s) => {
+      if (s.status === 'pending') return true;
+      if (manual) return true; // reintento manual: todo lo que esté en error
+      return s.retryable !== false && s.attempts < MAX_AUTO_ATTEMPTS && (s.nextRetryAt ?? 0) <= now;
+    });
+  },
+
+  /** Si la pestaña se cerró a mitad de una subida quedan filas en `syncing`: se devuelven a la cola. */
+  async resetStuck(): Promise<number> {
+    return db.submissions.where('status').equals('syncing').modify({ status: 'pending', updatedAt: Date.now() });
+  },
+
+  markSyncing: (id: string) => db.submissions.update(id, { status: 'syncing', updatedAt: Date.now() }),
+
+  markSynced: (id: string, serverId: string) =>
+    db.submissions.update(id, {
+      status: 'synced',
+      serverId,
+      syncedAt: Date.now(),
+      updatedAt: Date.now(),
+      lastError: undefined,
+      nextRetryAt: undefined,
+    }),
+
+  /** Falló por red: no es culpa de la respuesta, vuelve a la cola sin sumar intentos. */
+  markPending: (id: string) => db.submissions.update(id, { status: 'pending', updatedAt: Date.now() }),
+
+  async markFailed(id: string, message: string, retryable: boolean): Promise<void> {
+    const s = await db.submissions.get(id);
+    if (!s) return;
+    const attempts = s.attempts + 1;
+    const delay = Math.min(BACKOFF_BASE_MS * 2 ** (attempts - 1), BACKOFF_MAX_MS);
+    await db.submissions.update(id, {
+      status: 'error',
+      attempts,
+      lastError: message,
+      retryable,
+      nextRetryAt: retryable ? Date.now() + delay : undefined,
+      updatedAt: Date.now(),
+    });
+  },
+
+  /** Reintento manual de un registro: vuelve a `pending` y reinicia sus contadores. */
+  retry: (id: string) =>
+    db.submissions.update(id, { status: 'pending', attempts: 0, lastError: undefined, retryable: undefined, nextRetryAt: undefined, updatedAt: Date.now() }),
+
+  async remove(id: string): Promise<void> {
+    await db.transaction('rw', db.submissions, db.media, async () => {
+      await db.submissions.delete(id);
+      await db.media.where('ownerId').equals(id).delete();
+    });
+  },
+
+  async clearSynced(): Promise<number> {
+    const ids = await db.submissions.where('status').equals('synced').primaryKeys();
+    await db.transaction('rw', db.submissions, db.media, async () => {
+      await db.submissions.bulkDelete(ids);
+      await Promise.all(ids.map((id) => db.media.where('ownerId').equals(id).delete()));
+    });
+    return ids.length;
+  },
+};

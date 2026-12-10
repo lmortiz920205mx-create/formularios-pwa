@@ -1,0 +1,93 @@
+import { useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../storage/db.ts';
+import { templatesRepo } from '../storage/templatesRepo.ts';
+import { ANEXO2_ID } from '../data/anexo2.ts';
+import { navigate } from '../lib/router.ts';
+import { errorMessage, formatDateTime } from '../lib/format.ts';
+import { Button, EmptyState, ErrorBox, Spinner } from '../components/ui.tsx';
+
+export function TemplatesPage() {
+  const templates = useLiveQuery(() => db.templates.orderBy('updatedAt').reverse().toArray(), []);
+  const draftIds = useLiveQuery(() => db.drafts.toCollection().primaryKeys(), [], [] as string[]);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async (fn: () => Promise<unknown>) => {
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+
+  if (templates === undefined) return <Spinner label="Cargando formularios…" />;
+
+  return (
+    <div className="space-y-4">
+      {error && <ErrorBox>{error}</ErrorBox>}
+
+      <div className="flex items-center justify-between">
+        <h2 className="text-xl font-semibold">Mis formularios</h2>
+        <Button variant="primary" onClick={() => navigate('/builder')}>
+          + Nueva plantilla
+        </Button>
+      </div>
+
+      {templates.length > 0 && !templates.some((t) => t.id === ANEXO2_ID) && (
+        <Button variant="ghost" onClick={() => void run(() => templatesRepo.installAnexo2())}>
+          Restaurar plantilla Anexo 2
+        </Button>
+      )}
+
+      {templates.length === 0 ? (
+        <EmptyState
+          title="Aún no hay formularios"
+          text="Crea tu primera plantilla o carga una de ejemplo. Todo se guarda en este dispositivo y funciona sin internet."
+          action={
+            <>
+              <Button variant="primary" onClick={() => navigate('/builder')}>
+                Crear plantilla
+              </Button>
+              <Button onClick={() => void run(() => templatesRepo.installAnexo2())}>Cargar Anexo 2</Button>
+              <Button onClick={() => void run(() => templatesRepo.seedExample())}>Cargar ejemplo</Button>
+            </>
+          }
+        />
+      ) : (
+        <ul className="space-y-3">
+          {templates.map((t) => (
+            <li key={t.id} className="card">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="font-semibold">{t.name}</p>
+                  {t.description && <p className="text-sm text-slate-500">{t.description}</p>}
+                  <p className="mt-1 text-xs text-slate-400">
+                    {t.fields.length} campos · v{t.version} · {formatDateTime(t.updatedAt)}
+                  </p>
+                </div>
+                {draftIds.includes(t.id) && (
+                  <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">Borrador</span>
+                )}
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button variant="primary" onClick={() => navigate(`/fill/${t.id}`)}>
+                  {draftIds.includes(t.id) ? 'Continuar' : 'Llenar'}
+                </Button>
+                <Button onClick={() => navigate(`/builder/${t.id}`)}>Editar</Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    if (confirm(`¿Eliminar "${t.name}"? Las respuestas ya enviadas se conservan.`)) void run(() => templatesRepo.remove(t.id));
+                  }}
+                >
+                  Eliminar
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

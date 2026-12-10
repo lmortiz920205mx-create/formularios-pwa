@@ -1,0 +1,42 @@
+import type { ReactNode } from 'react';
+import { ConnectionBadge } from './ConnectionBadge.tsx';
+import { navigate } from '../lib/router.ts';
+import { useSyncCounts } from '../hooks/useSyncCounts.ts';
+
+function NavLink({ to, active, children }: { to: string; active: boolean; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={() => navigate(to)}
+      aria-current={active ? 'page' : undefined}
+      className={`flex-1 px-3 py-2 text-sm font-medium ${active ? 'border-b-2 border-blue-700 text-blue-800' : 'text-slate-600'}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function Layout({ section, children }: { section: 'forms' | 'responses'; children: ReactNode }) {
+  const { error } = useSyncCounts();
+
+  return (
+    <div className="mx-auto flex min-h-screen max-w-2xl flex-col">
+      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <div className="flex items-center justify-between gap-2 px-4 pb-1 pt-3">
+          <h1 className="text-lg font-bold text-blue-800">Formularios</h1>
+          <ConnectionBadge />
+        </div>
+        <nav className="flex">
+          <NavLink to="/" active={section === 'forms'}>
+            Formularios
+          </NavLink>
+          <NavLink to="/responses" active={section === 'responses'}>
+            Respuestas{error > 0 ? ` (${error} con error)` : ''}
+          </NavLink>
+        </nav>
+      </header>
+
+      <main className="flex-1 px-4 py-4">{children}</main>
+    </div>
+  );
+}

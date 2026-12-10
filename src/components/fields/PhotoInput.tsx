@@ -1,0 +1,84 @@
+import { useRef, useState } from 'react';
+import { mediaRepo } from '../../storage/mediaRepo.ts';
+import { useMediaUrl } from '../../hooks/useMediaUrl.ts';
+import { Button } from '../ui.tsx';
+import type { MediaRef } from '../../types.ts';
+
+const MAX_SIDE = 1280;
+
+/** Reduce la foto (máx. 1280 px, JPEG 0.8) para ahorrar espacio local y datos al subir. */
+async function compress(file: File): Promise<Blob> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', 0.8));
+  if (!blob) throw new Error('No se pudo procesar la imagen.');
+  return blob;
+}
+
+interface Props {
+  id: string;
+  ownerId: string;
+  value: MediaRef | null | undefined;
+  onChange: (v: MediaRef | null) => void;
+  invalid?: boolean;
+}
+
+export function PhotoInput({ id, ownerId, value, onChange, invalid }: Props) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { url, missing } = useMediaUrl(value?.mediaId);
+
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const blob = await compress(file);
+      const mediaId = await mediaRepo.save(blob, ownerId);
+      if (value) await mediaRepo.remove(value.mediaId).catch(() => undefined); // no dejar huérfanos
+      onChange({ mediaId });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo guardar la foto.');
+    } finally {
+      setBusy(false);
+      if (inputRef.current) inputRef.current.value = '';
+    }
+  };
+
+  const remove = async () => {
+    if (value) await mediaRepo.remove(value.mediaId).catch(() => undefined);
+    onChange(null);
+  };
+
+  return (
+    <div>
+      <input
+        id={id}
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="sr-only"
+        onChange={(e) => void pick(e.target.files?.[0])}
+      />
+      {value && (
+        <div className="mb-2 overflow-hidden rounded-lg border border-slate-300 bg-white">
+          {url ? <img src={url} alt="Foto adjunta" className="max-h-64 w-full object-contain" /> : <p className="p-6 text-center text-sm text-slate-500">{missing ? 'La foto ya no está disponible.' : 'Cargando…'}</p>}
+        </div>
+      )}
+      <div className="flex gap-2">
+        <Button onClick={() => inputRef.current?.click()} disabled={busy} className={invalid ? 'border-red-500' : ''}>
+          {busy ? 'Procesando…' : value ? 'Cambiar foto' : 'Tomar o elegir foto'}
+        </Button>
+        {value && <Button variant="ghost" onClick={() => void remove()}>Quitar</Button>}
+      </div>
+      {error && <p className="mt-1 text-sm text-red-700">{error}</p>}
+    </div>
+  );
+}
