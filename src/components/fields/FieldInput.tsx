@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { PhotoInput } from './PhotoInput.tsx';
 import { SignaturePad } from './SignaturePad.tsx';
+import { GpsInput } from './GpsInput.tsx';
 import { isMediaRef } from '../../lib/validation.ts';
 import type { FieldValue, FormField } from '../../types.ts';
 
@@ -33,6 +34,10 @@ export function FieldInput({ field, value, error, ownerId, onChange }: Props) {
   let control: ReactNode = null;
   switch (field.type) {
     case 'text':
+      if (field.gps) {
+        control = <GpsInput common={common} className={cls} maxLength={field.maxLength} value={typeof value === 'string' ? value : ''} onChange={onChange} />;
+        break;
+      }
       control = (
         <input
           {...common}

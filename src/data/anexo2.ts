@@ -9,7 +9,7 @@ import type { FormField } from '../types.ts';
  * se puede convertir a una fila del CSV sin renombrar nada.
  */
 /** Súbela cuando cambie `anexo2Fields`: la app actualiza la plantilla ya instalada en cada dispositivo. */
-export const ANEXO2_VERSION = 2;
+export const ANEXO2_VERSION = 3;
 export const ANEXO2_ID = 'anexo2-recopilacion-domicilios';
 export const ANEXO2_NAME = 'Anexo 2 - Recopilación y Verificación de Domicilios para Casillas';
 export const ANEXO2_DESCRIPTION =
@@ -48,7 +48,7 @@ export const anexo2Fields: FormField[] = [
   text('manzana_electoral', 'Manzana Electoral', true, { maxLength: 10 }),
   text('ut', 'UT (Llenar solo en caso de Consulta Popular)', false, { maxLength: 20 }),
   yn('isla', '¿Se encuentra en una Isla?'),
-  text('coordenadas', 'Coordenadas de geolocalización', true, { help: 'Pega desde Google Maps o GPS. Ej: 26.907457, -101.414449', maxLength: 60 }),
+  text('coordenadas', 'Coordenadas de geolocalización', true, { help: 'Se captura sola con el GPS al abrir el formulario. Si no, toca "Usar mi ubicación" o pégala (Ej: 26.907457, -101.414449).', maxLength: 60, gps: true }),
 
   section('s_casilla', 'Datos de la Casilla y Domicilio Propuesto'),
   multi('tipo_casilla', 'Tipo de Casilla previsto a instalar', ['Básica', 'Contigua', 'Extraordinaria', 'Especial'], true, { help: 'Puedes marcar más de una (por ejemplo Básica y Contigua).' }),

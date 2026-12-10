@@ -24,6 +24,8 @@ export interface FormField {
   display?: 'dropdown';
   /** text */
   format?: TextFormat;
+  /** text: muestra botón de GPS y lo captura solo al abrir el formulario */
+  gps?: boolean;
   /** text / textarea */
   maxLength?: number;
   /** number */
