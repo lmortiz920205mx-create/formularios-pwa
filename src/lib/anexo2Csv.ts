@@ -1,4 +1,5 @@
-import { formatQuantity, isQuantity, isQuantityMap, qtyKey } from './validation.ts';
+import { anexo2Fields } from '../data/anexo2.ts';
+import { formatQuantity, isQuantity, isQuantityMap, optionQuantity, qtyKey } from './validation.ts';
 import type { FormValues, Submission } from '../types.ts';
 
 /**
@@ -17,6 +18,8 @@ interface Col {
   /** campo de texto que se anexa como "Otro: ..." en una casilla múltiple */
   otroId?: string;
   kind?: 'timestamp';
+  /** Columna armada con las cantidades elegidas en estos campos Sí/No (+ el texto del propio campo). */
+  summaryOf?: { id: string; name: string }[];
 }
 
 const PERIMETRO = 'Indique si en un perímetro de cincuenta metros al lugar propuesto hay:';
@@ -75,7 +78,19 @@ export const ANEXO2_COLUMNS: Col[] = [
   { header: `${EQUIPO} [Lonas]`, id: 'lonas_si_no' },
   { header: `${EQUIPO} [Toldos]`, id: 'toldos_si_no' },
   { header: `${EQUIPO} [Lámparas o equivalentes]`, id: 'lamparas_si_no' },
-  { header: 'Cantidades y medidas del equipo requerido', id: 'equipo_resumen' },
+  {
+    header: 'Cantidades y medidas del equipo requerido',
+    id: 'equipo_resumen',
+    summaryOf: [
+      { id: 'mesas_si_no', name: 'Mesas' },
+      { id: 'tablones_si_no', name: 'Tablones' },
+      { id: 'sillas_si_no', name: 'Sillas' },
+      { id: 'carpas_si_no', name: 'Carpas' },
+      { id: 'lonas_si_no', name: 'Lonas' },
+      { id: 'toldos_si_no', name: 'Toldos' },
+      { id: 'lamparas_si_no', name: 'Lámparas' },
+    ],
+  },
   { header: '15. ¿Se cuenta con domicilios alternos dentro de la sección donde pueda instalarse la casilla?', id: 'alternos_estado' },
   { header: 'Tipo de domicilio alterno 1', id: 'alt1_tipo' },
   { header: 'Dirección del domicilio alterno 1', id: 'alt1_direccion' },
@@ -94,8 +109,24 @@ export const formatTimestamp = (ts: number) => {
   return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 };
 
+const FIELD_BY_ID = new Map(anexo2Fields.map((f) => [f.id, f]));
+
+/** "Mesas: 3, Sillas: 10, Carpas: 2 de 4x4 m" (mismo formato que se pedía escribir a mano) + notas. */
+function summaryCell(col: Col, values: FormValues): string {
+  const parts = (col.summaryOf ?? []).flatMap(({ id, name }) => {
+    const f = FIELD_BY_ID.get(id);
+    const answer = values[id];
+    const q = f && typeof answer === 'string' ? optionQuantity(f, values, answer) : undefined;
+    return q ? [`${name}: ${formatQuantity(q)}`] : [];
+  });
+  const notes = col.id ? values[col.id] : undefined;
+  if (typeof notes === 'string' && notes.trim()) parts.push(notes.trim());
+  return parts.join(', ');
+}
+
 function cell(col: Col, values: FormValues, createdAt: number): string {
   if (col.kind === 'timestamp') return formatTimestamp(createdAt);
+  if (col.summaryOf) return summaryCell(col, values);
   const v = col.id ? values[col.id] : undefined;
   // Casillas con cantidad por opción: "Mesas (3 Piezas)".
   const qty = col.id ? values[qtyKey(col.id)] : undefined;

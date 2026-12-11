@@ -40,7 +40,7 @@ function renderValue(field: FormField, values: FormValues) {
   const v = values[field.id];
   if (v === undefined || v === null || (Array.isArray(v) && v.length === 0)) return <span className="text-slate-400">—</span>;
   if (isMediaRef(v)) return <Media mediaId={v.mediaId} alt={field.label} />;
-  if (Array.isArray(v)) return <>{describeSelection(field, values).join(', ')}</>;
+  if (Array.isArray(v) || field.type === 'select') return <>{describeSelection(field, values).join(', ')}</>;
   if (isQuantity(v)) return <>{formatQuantity(v)}</>;
   return <>{String(v)}</>;
 }

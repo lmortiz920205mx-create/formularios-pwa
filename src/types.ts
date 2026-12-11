@@ -22,8 +22,10 @@ export interface FormField {
   help?: string;
   /** select (opción única) y checkbox (múltiple) */
   options?: string[];
-  /** checkbox: al marcar una opción se pide su cantidad (min/max/step) y medida (units) */
+  /** checkbox / select: al elegir una opción se pide su cantidad (min/max/step) y medida (units) */
   optionQuantity?: boolean;
+  /** optionQuantity: solo estas opciones piden cantidad (p. ej. ["Sí"]). Sin definir = todas. */
+  quantityOptions?: string[];
   /** select: 'dropdown' = lista desplegable en vez de botones de opción */
   display?: 'dropdown';
   /** text */
@@ -62,7 +64,7 @@ export interface QuantityValue {
   unit?: string;
 }
 
-/** Cantidad por opción de un checkbox con `optionQuantity`; se guarda en `values[qtyKey(field.id)]`. */
+/** Cantidad por opción de un checkbox/select con `optionQuantity`; se guarda en `values[qtyKey(field.id)]`. */
 export type QuantityMap = Record<string, QuantityValue>;
 
 export type FieldValue = string | number | string[] | MediaRef | QuantityValue | QuantityMap | null | undefined;

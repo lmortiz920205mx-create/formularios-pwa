@@ -38,3 +38,23 @@ test('varios tipos de casilla salen separados por ";"', () => {
   const csv = buildAnexo2Csv([{ createdAt: Date.now(), values: { tipo_casilla: ['Básica', 'Contigua'] } }]);
   assert.ok(csv.includes('"Básica;Contigua"'));
 });
+
+test('las cantidades de mobiliario llenan la columna de cantidades y medidas', () => {
+  const csv = buildAnexo2Csv([
+    {
+      createdAt: Date.now(),
+      values: {
+        mesas_si_no: 'Sí',
+        mesas_si_no__cantidades: { 'Sí': { amount: 3 } },
+        sillas_si_no: 'Sí',
+        sillas_si_no__cantidades: { 'Sí': { amount: 10 } },
+        carpas_si_no: 'Sí',
+        carpas_si_no__cantidades: { 'Sí': { amount: 2, unit: '4x4 m' } },
+        lonas_si_no: 'No',
+        equipo_resumen: 'Una carpa extra de 2x2',
+      },
+    },
+  ]);
+  assert.ok(csv.includes('"Mesas: 3, Sillas: 10, Carpas: 2 de 4x4 m, Una carpa extra de 2x2"'));
+  assert.ok(csv.includes('"Sí","","Sí","Sí","No"')); // columnas Sí/No intactas
+});

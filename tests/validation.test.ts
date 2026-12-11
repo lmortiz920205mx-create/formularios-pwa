@@ -109,3 +109,16 @@ test('lista de cantidades según rango', () => {
   assert.equal(quantityChoices({ min: 0 }), null);
   assert.equal(quantityChoices({ min: 1, max: 1000 }), null);
 });
+
+test('selección única: solo la opción configurada pide cantidad', () => {
+  const s = f({ id: 's', type: 'select', options: ['Sí', 'No'], optionQuantity: true, quantityOptions: ['Sí'], min: 1, max: 5, units: ['3x3 m', '4x4 m'] });
+  assert.deepEqual(validateValues([s], { s: 'No' }), {});
+  assert.equal(validateValues([s], { s: 'Sí' }).s, 'Indica la cantidad.');
+  const values = { s: 'Sí', s__cantidades: { 'Sí': { amount: '2', unit: '4x4 m' } } };
+  assert.deepEqual(validateValues([s], values), {});
+  assert.deepEqual(normalizeValues([s], values), { s: 'Sí', s__cantidades: { 'Sí': { amount: 2, unit: '4x4 m' } } });
+  assert.deepEqual(describeSelection(s, values), ['Sí (2 de 4x4 m)']);
+  // Si cambia a "No", la cantidad ya no se guarda
+  assert.deepEqual(normalizeValues([s], { ...values, s: 'No' }), { s: 'No' });
+  assert.ok(hasTemplateErrors(validateTemplate('x', [{ ...s, quantityOptions: ['Tal vez'] }])));
+});

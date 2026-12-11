@@ -69,6 +69,24 @@ function QuantityConfig({ f, update, unitsHelp }: { f: BuilderField; update: (id
   );
 }
 
+/** Selección única: qué opción despliega la cantidad (por defecto "Sí" o la primera). */
+function TriggerOption({ f, update }: { f: BuilderField; update: (id: string, patch: Partial<BuilderField>) => void }) {
+  const opts = (f.optionsText ?? '').split('\n').map((o) => o.trim()).filter(Boolean);
+  const current = f.quantityOptions?.[0] && opts.includes(f.quantityOptions[0]) ? f.quantityOptions[0] : opts.includes('Sí') ? 'Sí' : opts[0] ?? '';
+  return (
+    <div>
+      <label htmlFor={`trig-${f.id}`} className="mb-1 block text-sm font-medium">Opción que pide la cantidad</label>
+      <select id={`trig-${f.id}`} className="input" value={current} onChange={(e) => update(f.id, { quantityOptions: [e.target.value] })}>
+        {opts.map((o) => (
+          <option key={o} value={o}>
+            {o}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 export function BuilderPage({ templateId }: { templateId?: string }) {
   const [loading, setLoading] = useState(Boolean(templateId));
   const [notFound, setNotFound] = useState(false);
@@ -119,8 +137,12 @@ export function BuilderPage({ templateId }: { templateId?: string }) {
       if (f.type !== 'select' || !out.display) delete out.display;
       if (f.type !== 'text') delete out.format;
       if (f.type !== 'text' && f.type !== 'textarea') delete out.maxLength;
-      const withQty = f.type === 'quantity' || (f.type === 'checkbox' && Boolean(f.optionQuantity));
-      if (f.type !== 'checkbox' || !f.optionQuantity) delete out.optionQuantity;
+      const optQty = (f.type === 'checkbox' || f.type === 'select') && Boolean(f.optionQuantity);
+      const withQty = f.type === 'quantity' || optQty;
+      if (!optQty) delete out.optionQuantity;
+      // Casillas: todas las opciones piden cantidad. Selección única: solo la elegida (p. ej. "Sí").
+      if (!optQty || f.type === 'checkbox') delete out.quantityOptions;
+      else if (!out.quantityOptions?.length || !out.options?.includes(out.quantityOptions[0])) out.quantityOptions = out.options?.includes('Sí') ? ['Sí'] : out.options?.slice(0, 1);
       if (withQty) {
         out.units = (unitsText ?? '').split('\n').map((u) => u.trim()).filter(Boolean);
       } else {
@@ -193,34 +215,31 @@ export function BuilderPage({ templateId }: { templateId?: string }) {
               <div>
                 <label htmlFor={`opt-${f.id}`} className="mb-1 block text-sm font-medium">Opciones (una por línea)</label>
                 <textarea id={`opt-${f.id}`} rows={4} className="input" value={f.optionsText ?? ''} onChange={(e) => update(f.id, { optionsText: e.target.value })} />
-                {f.type === 'checkbox' && (
-                  <>
-                    <label className="mt-2 flex items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4"
-                        checked={Boolean(f.optionQuantity)}
-                        onChange={(e) =>
-                          update(
-                            f.id,
-                            e.target.checked
-                              ? { optionQuantity: true, min: f.min ?? 1, max: f.max ?? 10, unitsText: f.unitsText ?? DEFAULT_UNITS }
-                              : { optionQuantity: undefined },
-                          )
-                        }
-                      />
-                      Pedir cantidad y medida de cada opción marcada
-                    </label>
-                    {f.optionQuantity && (
-                      <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                        <QuantityConfig
-                          f={f}
-                          update={update}
-                          unitsHelp="Se elige una medida por cada opción marcada. Déjalo vacío para pedir solo la cantidad."
-                        />
-                      </div>
-                    )}
-                  </>
+                <label className="mt-2 flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4"
+                    checked={Boolean(f.optionQuantity)}
+                    onChange={(e) =>
+                      update(
+                        f.id,
+                        e.target.checked
+                          ? { optionQuantity: true, min: f.min ?? 1, max: f.max ?? 10, unitsText: f.unitsText ?? DEFAULT_UNITS }
+                          : { optionQuantity: undefined },
+                      )
+                    }
+                  />
+                  {f.type === 'checkbox' ? 'Pedir cantidad y medida de cada opción marcada' : 'Pedir cantidad y medida al elegir una opción'}
+                </label>
+                {f.optionQuantity && (
+                  <div className="mt-3 space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                    {f.type === 'select' && <TriggerOption f={f} update={update} />}
+                    <QuantityConfig
+                      f={f}
+                      update={update}
+                      unitsHelp="Se elige una de estas medidas (p. ej. 3x3 m, 4x4 m). Déjalo vacío para pedir solo la cantidad."
+                    />
+                  </div>
                 )}
                 {f.type === 'select' && (
                   <label className="mt-2 flex items-center gap-2 text-sm">

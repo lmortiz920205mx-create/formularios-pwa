@@ -3,7 +3,7 @@ import { PhotoInput } from './PhotoInput.tsx';
 import { SignaturePad } from './SignaturePad.tsx';
 import { GpsInput } from './GpsInput.tsx';
 import { QuantityInput } from './QuantityInput.tsx';
-import { isMediaRef, isQuantityMap, quantityChoices } from '../../lib/validation.ts';
+import { asksQuantity, isMediaRef, isQuantityMap, quantityChoices } from '../../lib/validation.ts';
 import type { FieldValue, FormField, QuantityValue } from '../../types.ts';
 
 interface Props {
@@ -34,6 +34,28 @@ export function FieldInput({ field, value, error, ownerId, onChange, qty, onQtyC
   const common = { id, 'aria-invalid': invalid, 'aria-describedby': invalid ? errId : undefined } as const;
   const cls = `input ${invalid ? 'input-error' : ''}`;
   const options = field.options ?? [];
+
+  // Cantidad y medida por opción (casillas o selección única con `optionQuantity`).
+  const qtyMap = isQuantityMap(qty) ? qty : {};
+  const wantsQty = (o: string) => Boolean(onQtyChange) && asksQuantity(field, o);
+  /** Al elegir una opción que pide cantidad, propone la primera cantidad y medida (conserva lo ya capturado). */
+  const seedQty = (o: string) => {
+    if (!wantsQty(o) || qtyMap[o]) return;
+    const first = quantityChoices(field)?.[0] ?? field.min ?? '';
+    onQtyChange!({ ...qtyMap, [o]: { amount: first, unit: field.units?.[0] } });
+  };
+  const qtyControl = (o: string, i: number) => (
+    <div className="mb-2 ml-7 mt-1">
+      <QuantityInput
+        field={field}
+        value={qtyMap[o]}
+        common={{ id: `${id}-q${i}`, 'aria-invalid': invalid, 'aria-describedby': invalid ? errId : undefined, 'aria-label': `Cantidad (${o})` }}
+        className={cls}
+        unitLabel={`Medida (${o})`}
+        onChange={(v) => onQtyChange!({ ...qtyMap, [o]: v as QuantityValue })}
+      />
+    </div>
+  );
 
   let control: ReactNode = null;
   switch (field.type) {
@@ -87,38 +109,44 @@ export function FieldInput({ field, value, error, ownerId, onChange, qty, onQtyC
     case 'date':
       control = <input {...common} className={cls} type="date" value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value)} />;
       break;
-    case 'select':
+    case 'select': {
+      const pickOption = (o: string) => {
+        onChange(o);
+        seedQty(o);
+      };
+      const current = typeof value === 'string' ? value : '';
       control = field.display === 'dropdown' ? (
-        <select {...common} className={cls} value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value)}>
-          <option value="">Selecciona…</option>
-          {options.map((o) => (
-            <option key={o} value={o}>
-              {o}
-            </option>
-          ))}
-        </select>
+        <>
+          <select {...common} className={cls} value={current} onChange={(e) => pickOption(e.target.value)}>
+            <option value="">Selecciona…</option>
+            {options.map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </select>
+          {wantsQty(current) && qtyControl(current, options.indexOf(current))}
+        </>
       ) : (
         <div id={id} role="radiogroup" aria-labelledby={`${id}-label`} className="space-y-1">
-          {options.map((o) => (
-            <label key={o} className="flex items-center gap-2 py-1">
-              <input type="radio" name={id} className="h-5 w-5" checked={value === o} onChange={() => onChange(o)} />
-              <span>{o}</span>
-            </label>
+          {options.map((o, i) => (
+            <div key={o}>
+              <label className="flex items-center gap-2 py-1">
+                <input type="radio" name={id} className="h-5 w-5" checked={value === o} onChange={() => pickOption(o)} />
+                <span>{o}</span>
+              </label>
+              {value === o && wantsQty(o) && qtyControl(o, i)}
+            </div>
           ))}
         </div>
       );
       break;
+    }
     case 'checkbox': {
       const selected = Array.isArray(value) ? value : [];
-      const qtyMap = isQuantityMap(qty) ? qty : {};
-      const withQty = Boolean(field.optionQuantity && onQtyChange);
       const toggle = (o: string, checked: boolean) => {
         onChange(checked ? [...selected, o] : selected.filter((x) => x !== o));
-        // Al marcar, propone la primera cantidad posible y la primera medida (se conserva lo ya capturado).
-        if (checked && withQty && !qtyMap[o]) {
-          const first = quantityChoices(field)?.[0] ?? field.min ?? '';
-          onQtyChange!({ ...qtyMap, [o]: { amount: first, unit: field.units?.[0] } });
-        }
+        if (checked) seedQty(o);
       };
       control = (
         <div id={id} role="group" aria-labelledby={`${id}-label`} className="space-y-1">
@@ -130,18 +158,7 @@ export function FieldInput({ field, value, error, ownerId, onChange, qty, onQtyC
                   <input type="checkbox" className="h-5 w-5" checked={checked} onChange={(e) => toggle(o, e.target.checked)} />
                   <span>{o}</span>
                 </label>
-                {withQty && checked && (
-                  <div className="mb-2 ml-7">
-                    <QuantityInput
-                      field={field}
-                      value={qtyMap[o]}
-                      common={{ id: `${id}-q${i}`, 'aria-invalid': invalid, 'aria-describedby': invalid ? errId : undefined, 'aria-label': `Cantidad de ${o}` }}
-                      className={cls}
-                      unitLabel={`Medida de ${o}`}
-                      onChange={(v) => onQtyChange!({ ...qtyMap, [o]: v as QuantityValue })}
-                    />
-                  </div>
-                )}
+                {checked && wantsQty(o) && qtyControl(o, i)}
               </div>
             );
           })}

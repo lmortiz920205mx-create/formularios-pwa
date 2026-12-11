@@ -9,7 +9,7 @@ import type { FormField } from '../types.ts';
  * se puede convertir a una fila del CSV sin renombrar nada.
  */
 /** Súbela cuando cambie `anexo2Fields`: la app actualiza la plantilla ya instalada en cada dispositivo. */
-export const ANEXO2_VERSION = 3;
+export const ANEXO2_VERSION = 4;
 export const ANEXO2_ID = 'anexo2-recopilacion-domicilios';
 export const ANEXO2_NAME = 'Anexo 2 - Recopilación y Verificación de Domicilios para Casillas';
 export const ANEXO2_DESCRIPTION =
@@ -34,6 +34,16 @@ const ENTIDADES = [
 const VIAS = ['Pavimento', 'Brecha', 'Acuática', 'Aérea', 'Terracería', 'Sendero'];
 const TIPOS_DOMICILIO_ALTERNO = ['Escuela', 'Oficina Pública', 'Domicilio Particular', 'Lugar Público'];
 const OTRO_HELP = 'Solo si marcaste "Otro". Escribe cuál.';
+
+/** Medidas preestablecidas para carpas, lonas y toldos (se pueden editar desde "Editar"). */
+export const MEDIDAS_CUBIERTA = ['3x3 m', '3x6 m', '4x4 m', '4x8 m', '5x5 m', '6x6 m', '6x12 m'];
+
+/**
+ * Sí/No de mobiliario: al elegir "Sí" se pide la cantidad (lista del 1 al `max`)
+ * y, si hay `medidas`, una medida preestablecida.
+ */
+const equipo = (id: string, label: string, max: number, medidas?: string[]): FormField =>
+  yn(id, label, true, { optionQuantity: true, quantityOptions: ['Sí'], min: 1, max, ...(medidas ? { units: medidas } : {}) });
 
 export const anexo2Fields: FormField[] = [
   section('s_encabezado', 'Datos generales'),
@@ -101,15 +111,15 @@ export const anexo2Fields: FormField[] = [
   // Cuadrículas del formulario original (Sí/No por fila).
   yn('sanitario_prestan', '14. Servicios sanitarios: Prestan sanitario en domicilio'),
   yn('sanitario_movil', '14. Servicios sanitarios: Requiere sanitario móvil'),
-  yn('mesas_si_no', 'Mobiliario y equipo requerido: Mesas'),
-  yn('tablones_si_no', 'Mobiliario y equipo requerido: Tablones'),
-  yn('sillas_si_no', 'Mobiliario y equipo requerido: Sillas'),
-  yn('carpas_si_no', 'Mobiliario y equipo requerido: Carpas'),
-  yn('lonas_si_no', 'Mobiliario y equipo requerido: Lonas'),
-  yn('toldos_si_no', 'Mobiliario y equipo requerido: Toldos'),
-  yn('lamparas_si_no', 'Mobiliario y equipo requerido: Lámparas o equivalentes'),
-  para('equipo_resumen', 'Cantidades y medidas del equipo requerido', false, {
-    help: 'Indique cantidad y medidas (para carpas, lonas y toldos) solo de los elementos marcados como "Sí". Ej: Mesas: 3, Sillas: 10, Carpa: 1 de 4x4m. (También vale "3 mesas, 10 sillas".)',
+  equipo('mesas_si_no', 'Mobiliario y equipo requerido: Mesas', 20),
+  equipo('tablones_si_no', 'Mobiliario y equipo requerido: Tablones', 20),
+  equipo('sillas_si_no', 'Mobiliario y equipo requerido: Sillas', 50),
+  equipo('carpas_si_no', 'Mobiliario y equipo requerido: Carpas', 10, MEDIDAS_CUBIERTA),
+  equipo('lonas_si_no', 'Mobiliario y equipo requerido: Lonas', 10, MEDIDAS_CUBIERTA),
+  equipo('toldos_si_no', 'Mobiliario y equipo requerido: Toldos', 10, MEDIDAS_CUBIERTA),
+  equipo('lamparas_si_no', 'Mobiliario y equipo requerido: Lámparas o equivalentes', 20),
+  para('equipo_resumen', 'Notas sobre el equipo requerido (opcional)', false, {
+    help: 'Las cantidades y medidas se eligen arriba al marcar "Sí". Usa este espacio solo para aclaraciones (p. ej. una carpa de otra medida).',
   }),
   pick('alternos_estado', '15. ¿Se cuenta con domicilios alternos dentro de la sección donde pueda instalarse la casilla?', ['Sí (registrar domicilios alternos)', 'No se cuenta'], true),
 
