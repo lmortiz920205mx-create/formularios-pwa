@@ -1,4 +1,4 @@
-import { formatQuantity, isQuantity } from './validation.ts';
+import { formatQuantity, isQuantity, isQuantityMap, qtyKey } from './validation.ts';
 import type { FormValues, Submission } from '../types.ts';
 
 /**
@@ -97,7 +97,10 @@ export const formatTimestamp = (ts: number) => {
 function cell(col: Col, values: FormValues, createdAt: number): string {
   if (col.kind === 'timestamp') return formatTimestamp(createdAt);
   const v = col.id ? values[col.id] : undefined;
-  const parts: string[] = Array.isArray(v) ? v.map(String) : v === undefined || v === null ? [] : isQuantity(v) ? [formatQuantity(v)] : [String(v)];
+  // Casillas con cantidad por opción: "Mesas (3 Piezas)".
+  const qty = col.id ? values[qtyKey(col.id)] : undefined;
+  const withQty = (o: string) => (isQuantityMap(qty) && qty[o] ? `${o} (${formatQuantity(qty[o])})` : o);
+  const parts: string[] = Array.isArray(v) ? v.map(withQty) : v === undefined || v === null ? [] : isQuantity(v) ? [formatQuantity(v)] : [String(v)];
   if (col.otroId) {
     const otro = values[col.otroId];
     if (typeof otro === 'string' && otro.trim()) parts.push(`Otro: ${otro.trim()}`);

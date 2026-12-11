@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateValues, normalizeValues, validateTemplate, hasTemplateErrors, isEmpty } from '../src/lib/validation.ts';
+import { validateValues, normalizeValues, validateTemplate, hasTemplateErrors, isEmpty, describeSelection, quantityChoices } from '../src/lib/validation.ts';
 import type { FormField } from '../src/types.ts';
 
 const f = (over: Partial<FormField> & Pick<FormField, 'id' | 'type'>): FormField => ({ label: over.id, required: false, ...over });
@@ -88,4 +88,24 @@ test('plantilla: medidas repetidas e incremento inválido', () => {
   assert.ok(hasTemplateErrors(validateTemplate('x', [f({ id: 'q', type: 'quantity', units: ['kg', 'kg'] })])));
   assert.ok(hasTemplateErrors(validateTemplate('x', [f({ id: 'q', type: 'quantity', step: 0 })])));
   assert.ok(!hasTemplateErrors(validateTemplate('x', [f({ id: 'q', type: 'quantity', units: ['kg'], step: 0.5 })])));
+});
+
+test('casillas con cantidad y medida por opción', () => {
+  const c = f({ id: 'a', type: 'checkbox', options: ['Mesas', 'Sillas', 'Lonas'], optionQuantity: true, min: 1, max: 10, units: ['Piezas', 'Juegos'] });
+  // Opción marcada sin cantidad
+  assert.equal(validateValues([c], { a: ['Mesas'] }).a, 'Mesas: indica la cantidad.');
+  assert.ok(validateValues([c], { a: ['Sillas'], a__cantidades: { Sillas: { amount: 11, unit: 'Piezas' } } }).a?.startsWith('Sillas:'));
+  assert.ok(validateValues([c], { a: ['Sillas'], a__cantidades: { Sillas: { amount: 2, unit: 'kg' } } }).a);
+  const values = { a: ['Mesas', 'Sillas'], a__cantidades: { Mesas: { amount: 3, unit: 'Piezas' }, Sillas: { amount: '10', unit: 'Juegos' }, Lonas: { amount: 1, unit: 'Piezas' } } };
+  assert.deepEqual(validateValues([c], values), {});
+  // Solo se guardan las cantidades de opciones marcadas
+  assert.deepEqual(normalizeValues([c], values), { a: ['Mesas', 'Sillas'], a__cantidades: { Mesas: { amount: 3, unit: 'Piezas' }, Sillas: { amount: 10, unit: 'Juegos' } } });
+  assert.deepEqual(describeSelection(c, values), ['Mesas (3 Piezas)', 'Sillas (10 Juegos)']);
+});
+
+test('lista de cantidades según rango', () => {
+  assert.deepEqual(quantityChoices({ min: 1, max: 10 }), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.deepEqual(quantityChoices({ min: 0, max: 1, step: 0.25 }), [0, 0.25, 0.5, 0.75, 1]);
+  assert.equal(quantityChoices({ min: 0 }), null);
+  assert.equal(quantityChoices({ min: 1, max: 1000 }), null);
 });

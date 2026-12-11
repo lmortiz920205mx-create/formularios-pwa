@@ -3,8 +3,8 @@ import { PhotoInput } from './PhotoInput.tsx';
 import { SignaturePad } from './SignaturePad.tsx';
 import { GpsInput } from './GpsInput.tsx';
 import { QuantityInput } from './QuantityInput.tsx';
-import { isMediaRef } from '../../lib/validation.ts';
-import type { FieldValue, FormField } from '../../types.ts';
+import { isMediaRef, isQuantityMap, quantityChoices } from '../../lib/validation.ts';
+import type { FieldValue, FormField, QuantityValue } from '../../types.ts';
 
 interface Props {
   field: FormField;
@@ -13,10 +13,13 @@ interface Props {
   /** Dueño de los archivos mientras es borrador (= id de la plantilla). */
   ownerId: string;
   onChange: (v: FieldValue) => void;
+  /** Casillas con cantidad por opción: mapa opción → cantidad y su setter. */
+  qty?: FieldValue;
+  onQtyChange?: (v: FieldValue) => void;
 }
 
 /** Renderiza un campo según su tipo, con etiqueta, ayuda y mensaje de error accesibles. */
-export function FieldInput({ field, value, error, ownerId, onChange }: Props) {
+export function FieldInput({ field, value, error, ownerId, onChange, qty, onQtyChange }: Props) {
   if (field.type === 'section') {
     return (
       <div className="pt-6">
@@ -107,19 +110,41 @@ export function FieldInput({ field, value, error, ownerId, onChange }: Props) {
       break;
     case 'checkbox': {
       const selected = Array.isArray(value) ? value : [];
+      const qtyMap = isQuantityMap(qty) ? qty : {};
+      const withQty = Boolean(field.optionQuantity && onQtyChange);
+      const toggle = (o: string, checked: boolean) => {
+        onChange(checked ? [...selected, o] : selected.filter((x) => x !== o));
+        // Al marcar, propone la primera cantidad posible y la primera medida (se conserva lo ya capturado).
+        if (checked && withQty && !qtyMap[o]) {
+          const first = quantityChoices(field)?.[0] ?? field.min ?? '';
+          onQtyChange!({ ...qtyMap, [o]: { amount: first, unit: field.units?.[0] } });
+        }
+      };
       control = (
         <div id={id} role="group" aria-labelledby={`${id}-label`} className="space-y-1">
-          {options.map((o) => (
-            <label key={o} className="flex items-center gap-2 py-1">
-              <input
-                type="checkbox"
-                className="h-5 w-5"
-                checked={selected.includes(o)}
-                onChange={(e) => onChange(e.target.checked ? [...selected, o] : selected.filter((x) => x !== o))}
-              />
-              <span>{o}</span>
-            </label>
-          ))}
+          {options.map((o, i) => {
+            const checked = selected.includes(o);
+            return (
+              <div key={o}>
+                <label className="flex items-center gap-2 py-1">
+                  <input type="checkbox" className="h-5 w-5" checked={checked} onChange={(e) => toggle(o, e.target.checked)} />
+                  <span>{o}</span>
+                </label>
+                {withQty && checked && (
+                  <div className="mb-2 ml-7">
+                    <QuantityInput
+                      field={field}
+                      value={qtyMap[o]}
+                      common={{ id: `${id}-q${i}`, 'aria-invalid': invalid, 'aria-describedby': invalid ? errId : undefined, 'aria-label': `Cantidad de ${o}` }}
+                      className={cls}
+                      unitLabel={`Medida de ${o}`}
+                      onChange={(v) => onQtyChange!({ ...qtyMap, [o]: v as QuantityValue })}
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       );
       break;

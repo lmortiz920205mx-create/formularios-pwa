@@ -11,9 +11,9 @@ import { ANEXO2_ID } from '../data/anexo2.ts';
 import { anexo2CsvFilename, buildAnexo2Csv } from '../lib/anexo2Csv.ts';
 import { downloadText } from '../lib/download.ts';
 import { errorMessage, formatDateTime } from '../lib/format.ts';
-import { formatQuantity, isMediaRef, isQuantity } from '../lib/validation.ts';
+import { describeSelection, formatQuantity, isMediaRef, isQuantity } from '../lib/validation.ts';
 import { Button, EmptyState, ErrorBox, Notice, Spinner } from '../components/ui.tsx';
-import type { FormField, Submission, SyncStatus } from '../types.ts';
+import type { FormField, FormValues, SyncStatus } from '../types.ts';
 
 type Filter = 'all' | SyncStatus;
 const FILTERS: { key: Filter; label: string }[] = [
@@ -36,10 +36,11 @@ function Media({ mediaId, alt }: { mediaId: string; alt: string }) {
   return url ? <img src={url} alt={alt} className="max-h-40 rounded border border-slate-200 bg-white" /> : <span className="text-sm text-slate-400">Cargando…</span>;
 }
 
-function renderValue(field: FormField, v: Submission['values'][string]) {
+function renderValue(field: FormField, values: FormValues) {
+  const v = values[field.id];
   if (v === undefined || v === null || (Array.isArray(v) && v.length === 0)) return <span className="text-slate-400">—</span>;
   if (isMediaRef(v)) return <Media mediaId={v.mediaId} alt={field.label} />;
-  if (Array.isArray(v)) return <>{v.join(', ')}</>;
+  if (Array.isArray(v)) return <>{describeSelection(field, values).join(', ')}</>;
   if (isQuantity(v)) return <>{formatQuantity(v)}</>;
   return <>{String(v)}</>;
 }
@@ -200,7 +201,7 @@ export function ResponsesPage() {
                     ) : (
                       <div key={f.id}>
                         <dt className="text-xs font-medium text-slate-500">{f.label}</dt>
-                        <dd>{renderValue(f, s.values[f.id])}</dd>
+                        <dd>{renderValue(f, s.values)}</dd>
                       </div>
                     ),
                   )}

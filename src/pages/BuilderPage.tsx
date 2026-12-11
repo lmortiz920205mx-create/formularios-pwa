@@ -3,7 +3,7 @@ import { templatesRepo } from '../storage/templatesRepo.ts';
 import { uid } from '../lib/id.ts';
 import { navigate } from '../lib/router.ts';
 import { errorMessage } from '../lib/format.ts';
-import { hasTemplateErrors, validateTemplate, type TemplateErrors } from '../lib/validation.ts';
+import { hasTemplateErrors, quantityChoices, validateTemplate, type TemplateErrors } from '../lib/validation.ts';
 import { Button, EmptyState, ErrorBox, Spinner } from '../components/ui.tsx';
 import type { FieldType, FormField, TextFormat } from '../types.ts';
 
@@ -33,6 +33,41 @@ const newField = (type: FieldType): BuilderField => ({
   ...(type === 'select' || type === 'checkbox' ? { optionsText: '' } : {}),
   ...(type === 'quantity' ? { unitsText: DEFAULT_UNITS, min: 0 } : {}),
 });
+
+const num = (v: string) => (v === '' ? undefined : Number(v));
+
+/** Medidas, mínimo, máximo e incremento: para "Cantidad y medida" y para casillas con cantidad por opción. */
+function QuantityConfig({ f, update, unitsHelp }: { f: BuilderField; update: (id: string, patch: Partial<BuilderField>) => void; unitsHelp: string }) {
+  const choices = quantityChoices(f);
+  return (
+    <div className="space-y-3">
+      <div>
+        <label htmlFor={`units-${f.id}`} className="mb-1 block text-sm font-medium">Medidas (una por línea)</label>
+        <textarea id={`units-${f.id}`} rows={4} className="input" value={f.unitsText ?? ''} onChange={(e) => update(f.id, { unitsText: e.target.value })} />
+        <p className="mt-1 text-xs text-slate-500">{unitsHelp}</p>
+      </div>
+      <div className="grid grid-cols-3 gap-3">
+        <div>
+          <label htmlFor={`qmin-${f.id}`} className="mb-1 block text-sm font-medium">Mínimo</label>
+          <input id={`qmin-${f.id}`} type="number" step="any" className="input" value={f.min ?? ''} onChange={(e) => update(f.id, { min: num(e.target.value) })} />
+        </div>
+        <div>
+          <label htmlFor={`qmax-${f.id}`} className="mb-1 block text-sm font-medium">Máximo</label>
+          <input id={`qmax-${f.id}`} type="number" step="any" className="input" value={f.max ?? ''} onChange={(e) => update(f.id, { max: num(e.target.value) })} />
+        </div>
+        <div>
+          <label htmlFor={`qstep-${f.id}`} className="mb-1 block text-sm font-medium">Incremento</label>
+          <input id={`qstep-${f.id}`} type="number" min={0} step="any" placeholder="1" className="input" value={f.step ?? ''} onChange={(e) => update(f.id, { step: num(e.target.value) })} />
+        </div>
+      </div>
+      <p className="text-xs text-slate-500">
+        {choices
+          ? `Se elegirá de una lista: ${choices.length <= 6 ? choices.join(', ') : `${choices.slice(0, 3).join(', ')} … ${choices[choices.length - 1]}`}.`
+          : 'Sin mínimo y máximo (o con más de 100 valores) se captura con botones − / +.'}
+      </p>
+    </div>
+  );
+}
 
 export function BuilderPage({ templateId }: { templateId?: string }) {
   const [loading, setLoading] = useState(Boolean(templateId));
@@ -84,13 +119,15 @@ export function BuilderPage({ templateId }: { templateId?: string }) {
       if (f.type !== 'select' || !out.display) delete out.display;
       if (f.type !== 'text') delete out.format;
       if (f.type !== 'text' && f.type !== 'textarea') delete out.maxLength;
-      if (f.type === 'quantity') {
+      const withQty = f.type === 'quantity' || (f.type === 'checkbox' && Boolean(f.optionQuantity));
+      if (f.type !== 'checkbox' || !f.optionQuantity) delete out.optionQuantity;
+      if (withQty) {
         out.units = (unitsText ?? '').split('\n').map((u) => u.trim()).filter(Boolean);
       } else {
         delete out.units;
         delete out.step;
       }
-      if (f.type !== 'number' && f.type !== 'quantity') {
+      if (f.type !== 'number' && !withQty) {
         delete out.min;
         delete out.max;
       }
@@ -114,8 +151,6 @@ export function BuilderPage({ templateId }: { templateId?: string }) {
 
   if (loading) return <Spinner label="Cargando plantilla…" />;
   if (notFound) return <EmptyState title="Plantilla no encontrada" action={<Button onClick={() => navigate('/')}>Volver</Button>} />;
-
-  const num = (v: string) => (v === '' ? undefined : Number(v));
 
   return (
     <div className="space-y-4">
@@ -158,6 +193,35 @@ export function BuilderPage({ templateId }: { templateId?: string }) {
               <div>
                 <label htmlFor={`opt-${f.id}`} className="mb-1 block text-sm font-medium">Opciones (una por línea)</label>
                 <textarea id={`opt-${f.id}`} rows={4} className="input" value={f.optionsText ?? ''} onChange={(e) => update(f.id, { optionsText: e.target.value })} />
+                {f.type === 'checkbox' && (
+                  <>
+                    <label className="mt-2 flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4"
+                        checked={Boolean(f.optionQuantity)}
+                        onChange={(e) =>
+                          update(
+                            f.id,
+                            e.target.checked
+                              ? { optionQuantity: true, min: f.min ?? 1, max: f.max ?? 10, unitsText: f.unitsText ?? DEFAULT_UNITS }
+                              : { optionQuantity: undefined },
+                          )
+                        }
+                      />
+                      Pedir cantidad y medida de cada opción marcada
+                    </label>
+                    {f.optionQuantity && (
+                      <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                        <QuantityConfig
+                          f={f}
+                          update={update}
+                          unitsHelp="Se elige una medida por cada opción marcada. Déjalo vacío para pedir solo la cantidad."
+                        />
+                      </div>
+                    )}
+                  </>
+                )}
                 {f.type === 'select' && (
                   <label className="mt-2 flex items-center gap-2 text-sm">
                     <input
@@ -210,27 +274,11 @@ export function BuilderPage({ templateId }: { templateId?: string }) {
             )}
 
             {f.type === 'quantity' && (
-              <div className="space-y-3">
-                <div>
-                  <label htmlFor={`units-${f.id}`} className="mb-1 block text-sm font-medium">Medidas (una por línea)</label>
-                  <textarea id={`units-${f.id}`} rows={4} className="input" value={f.unitsText ?? ''} onChange={(e) => update(f.id, { unitsText: e.target.value })} />
-                  <p className="mt-1 text-xs text-slate-500">Quien llena elige una de estas medidas. Déjalo vacío para capturar solo la cantidad.</p>
-                </div>
-                <div className="grid grid-cols-3 gap-3">
-                  <div>
-                    <label htmlFor={`qmin-${f.id}`} className="mb-1 block text-sm font-medium">Mínimo</label>
-                    <input id={`qmin-${f.id}`} type="number" className="input" value={f.min ?? ''} onChange={(e) => update(f.id, { min: num(e.target.value) })} />
-                  </div>
-                  <div>
-                    <label htmlFor={`qmax-${f.id}`} className="mb-1 block text-sm font-medium">Máximo</label>
-                    <input id={`qmax-${f.id}`} type="number" className="input" value={f.max ?? ''} onChange={(e) => update(f.id, { max: num(e.target.value) })} />
-                  </div>
-                  <div>
-                    <label htmlFor={`qstep-${f.id}`} className="mb-1 block text-sm font-medium">Incremento</label>
-                    <input id={`qstep-${f.id}`} type="number" min={0} step="any" placeholder="1" className="input" value={f.step ?? ''} onChange={(e) => update(f.id, { step: num(e.target.value) })} />
-                  </div>
-                </div>
-              </div>
+              <QuantityConfig
+                f={f}
+                update={update}
+                unitsHelp="Quien llena elige una de estas medidas. Déjalo vacío para capturar solo la cantidad."
+              />
             )}
 
             {f.type !== 'section' && (

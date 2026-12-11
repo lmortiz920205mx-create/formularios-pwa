@@ -5,7 +5,7 @@ import { draftsRepo } from '../storage/draftsRepo.ts';
 import { submissionsRepo } from '../storage/submissionsRepo.ts';
 import { syncPending } from '../sync/syncEngine.ts';
 import { requestBackgroundSync } from '../sync/triggers.ts';
-import { coerceValues, validateValues, type FieldErrors } from '../lib/validation.ts';
+import { coerceValues, qtyKey, validateValues, type FieldErrors } from '../lib/validation.ts';
 import { navigate } from '../lib/router.ts';
 import { errorMessage, formatTime } from '../lib/format.ts';
 import { FieldInput } from '../components/fields/FieldInput.tsx';
@@ -93,8 +93,9 @@ export function FillPage({ templateId }: { templateId: string }) {
     };
   }, [flush]);
 
-  const setValue = (fieldId: string, v: FieldValue) => {
-    valuesRef.current = { ...valuesRef.current, [fieldId]: v };
+  /** `key` es donde se guarda el valor; `fieldId` el campo cuyo error se limpia (difieren en las cantidades por opción). */
+  const setValue = (fieldId: string, v: FieldValue, key = fieldId) => {
+    valuesRef.current = { ...valuesRef.current, [key]: v };
     dirty.current = true;
     setValues(valuesRef.current);
     setErrors((e) => {
@@ -208,7 +209,16 @@ export function FillPage({ templateId }: { templateId: string }) {
       {error && <ErrorBox>{error}</ErrorBox>}
 
       {template.fields.map((f) => (
-        <FieldInput key={f.id} field={f} value={values[f.id]} error={errors[f.id]} ownerId={templateId} onChange={(v) => setValue(f.id, v)} />
+        <FieldInput
+          key={f.id}
+          field={f}
+          value={values[f.id]}
+          error={errors[f.id]}
+          ownerId={templateId}
+          onChange={(v) => setValue(f.id, v)}
+          qty={values[qtyKey(f.id)]}
+          onQtyChange={(v) => setValue(f.id, v, qtyKey(f.id))}
+        />
       ))}
 
       <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-slate-200 bg-white/95 px-4 py-3">
