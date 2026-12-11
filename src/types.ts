@@ -2,6 +2,8 @@ export type FieldType =
   | 'text'
   | 'textarea'
   | 'number'
+  /** Cantidad con botones −/+ y selector de unidad de medida configurable. */
+  | 'quantity'
   | 'select'
   | 'checkbox'
   | 'date'
@@ -28,9 +30,13 @@ export interface FormField {
   gps?: boolean;
   /** text / textarea */
   maxLength?: number;
-  /** number */
+  /** number / quantity */
   min?: number;
   max?: number;
+  /** quantity: incremento de los botones −/+ (por defecto 1) */
+  step?: number;
+  /** quantity: medidas disponibles (kg, litros, piezas…). Vacío = cantidad sin unidad. */
+  units?: string[];
 }
 
 export interface FormTemplate {
@@ -48,7 +54,13 @@ export interface MediaRef {
   mediaId: string;
 }
 
-export type FieldValue = string | number | string[] | MediaRef | null | undefined;
+/** Respuesta de un campo `quantity`. `amount` es texto mientras se captura y número al guardar. */
+export interface QuantityValue {
+  amount: number | string;
+  unit?: string;
+}
+
+export type FieldValue = string | number | string[] | MediaRef | QuantityValue | null | undefined;
 export type FormValues = Record<string, FieldValue>;
 
 /** Borrador en progreso: uno por plantilla (la clave es el id de la plantilla). */

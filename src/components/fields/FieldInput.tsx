@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { PhotoInput } from './PhotoInput.tsx';
 import { SignaturePad } from './SignaturePad.tsx';
 import { GpsInput } from './GpsInput.tsx';
+import { QuantityInput } from './QuantityInput.tsx';
 import { isMediaRef } from '../../lib/validation.ts';
 import type { FieldValue, FormField } from '../../types.ts';
 
@@ -76,6 +77,9 @@ export function FieldInput({ field, value, error, ownerId, onChange }: Props) {
           onChange={(e) => onChange(e.target.value)}
         />
       );
+      break;
+    case 'quantity':
+      control = <QuantityInput field={field} value={value} common={common} className={cls} onChange={onChange} />;
       break;
     case 'date':
       control = <input {...common} className={cls} type="date" value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value)} />;

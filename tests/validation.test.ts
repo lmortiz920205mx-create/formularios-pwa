@@ -65,3 +65,27 @@ test('validateTemplate', () => {
   assert.equal(Object.keys(bad.fields).length, 3);
   assert.equal(hasTemplateErrors(validateTemplate('Ok', [f({ id: 'a', type: 'text' })])), false);
 });
+
+test('cantidad con medida: validación', () => {
+  const q = f({ id: 'q', type: 'quantity', required: true, min: 1, max: 10, units: ['kg', 'Litros'] });
+  assert.deepEqual(validateValues([q], { q: { amount: '', unit: 'kg' } }), { q: 'Este campo es obligatorio.' });
+  assert.ok(validateValues([q], { q: { amount: 'abc', unit: 'kg' } }).q);
+  assert.ok(validateValues([q], { q: { amount: '0', unit: 'kg' } }).q);
+  assert.ok(validateValues([q], { q: { amount: '11', unit: 'kg' } }).q);
+  assert.equal(validateValues([q], { q: { amount: '2', unit: 'm' } }).q, 'Selecciona una medida.');
+  assert.deepEqual(validateValues([q], { q: { amount: '2,5', unit: 'Litros' } }), {});
+});
+
+test('cantidad sin medidas y normalización', () => {
+  const sin = f({ id: 's', type: 'quantity' });
+  const con = f({ id: 'c', type: 'quantity', units: ['kg'] });
+  assert.deepEqual(validateValues([sin], { s: { amount: '3' } }), {});
+  assert.deepEqual(normalizeValues([sin, con], { s: { amount: '3' }, c: { amount: '1,5', unit: 'kg' } }), { s: { amount: 3 }, c: { amount: 1.5, unit: 'kg' } });
+  assert.ok(isEmpty({ amount: ' ' }));
+});
+
+test('plantilla: medidas repetidas e incremento inválido', () => {
+  assert.ok(hasTemplateErrors(validateTemplate('x', [f({ id: 'q', type: 'quantity', units: ['kg', 'kg'] })])));
+  assert.ok(hasTemplateErrors(validateTemplate('x', [f({ id: 'q', type: 'quantity', step: 0 })])));
+  assert.ok(!hasTemplateErrors(validateTemplate('x', [f({ id: 'q', type: 'quantity', units: ['kg'], step: 0.5 })])));
+});

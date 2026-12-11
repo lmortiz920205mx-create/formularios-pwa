@@ -11,7 +11,7 @@ import { ANEXO2_ID } from '../data/anexo2.ts';
 import { anexo2CsvFilename, buildAnexo2Csv } from '../lib/anexo2Csv.ts';
 import { downloadText } from '../lib/download.ts';
 import { errorMessage, formatDateTime } from '../lib/format.ts';
-import { isMediaRef } from '../lib/validation.ts';
+import { formatQuantity, isMediaRef, isQuantity } from '../lib/validation.ts';
 import { Button, EmptyState, ErrorBox, Notice, Spinner } from '../components/ui.tsx';
 import type { FormField, Submission, SyncStatus } from '../types.ts';
 
@@ -40,6 +40,7 @@ function renderValue(field: FormField, v: Submission['values'][string]) {
   if (v === undefined || v === null || (Array.isArray(v) && v.length === 0)) return <span className="text-slate-400">—</span>;
   if (isMediaRef(v)) return <Media mediaId={v.mediaId} alt={field.label} />;
   if (Array.isArray(v)) return <>{v.join(', ')}</>;
+  if (isQuantity(v)) return <>{formatQuantity(v)}</>;
   return <>{String(v)}</>;
 }
 

@@ -7,12 +7,16 @@ import { hasTemplateErrors, validateTemplate, type TemplateErrors } from '../lib
 import { Button, EmptyState, ErrorBox, Spinner } from '../components/ui.tsx';
 import type { FieldType, FormField, TextFormat } from '../types.ts';
 
-type BuilderField = FormField & { optionsText?: string };
+type BuilderField = FormField & { optionsText?: string; unitsText?: string };
+
+/** Medidas sugeridas al agregar un campo de cantidad; se pueden editar. */
+const DEFAULT_UNITS = 'Piezas\nkg\ng\nLitros\nml';
 
 const TYPE_LABELS: Record<FieldType, string> = {
   text: 'Texto corto',
   textarea: 'Párrafo',
   number: 'Número',
+  quantity: 'Cantidad y medida',
   select: 'Selección única',
   checkbox: 'Casillas (múltiple)',
   date: 'Fecha',
@@ -27,6 +31,7 @@ const newField = (type: FieldType): BuilderField => ({
   label: '',
   required: false,
   ...(type === 'select' || type === 'checkbox' ? { optionsText: '' } : {}),
+  ...(type === 'quantity' ? { unitsText: DEFAULT_UNITS, min: 0 } : {}),
 });
 
 export function BuilderPage({ templateId }: { templateId?: string }) {
@@ -49,7 +54,7 @@ export function BuilderPage({ templateId }: { templateId?: string }) {
         if (!t) return setNotFound(true);
         setName(t.name);
         setDescription(t.description ?? '');
-        setFields(t.fields.map((f) => ({ ...f, optionsText: f.options?.join('\n') })));
+        setFields(t.fields.map((f) => ({ ...f, optionsText: f.options?.join('\n'), unitsText: f.units?.join('\n') })));
       })
       .catch((e) => !cancelled && setSaveError(errorMessage(e)))
       .finally(() => !cancelled && setLoading(false));
@@ -71,7 +76,7 @@ export function BuilderPage({ templateId }: { templateId?: string }) {
 
   const save = async () => {
     // Convierte el texto de opciones (una por línea) a arreglo y limpia atributos que no aplican al tipo.
-    const clean: FormField[] = fields.map(({ optionsText, ...f }) => {
+    const clean: FormField[] = fields.map(({ optionsText, unitsText, ...f }) => {
       const out: FormField = { ...f, label: f.label.trim(), required: f.type === 'section' ? false : f.required };
       if (f.type === 'select' || f.type === 'checkbox') {
         out.options = (optionsText ?? '').split('\n').map((o) => o.trim()).filter(Boolean);
@@ -79,7 +84,13 @@ export function BuilderPage({ templateId }: { templateId?: string }) {
       if (f.type !== 'select' || !out.display) delete out.display;
       if (f.type !== 'text') delete out.format;
       if (f.type !== 'text' && f.type !== 'textarea') delete out.maxLength;
-      if (f.type !== 'number') {
+      if (f.type === 'quantity') {
+        out.units = (unitsText ?? '').split('\n').map((u) => u.trim()).filter(Boolean);
+      } else {
+        delete out.units;
+        delete out.step;
+      }
+      if (f.type !== 'number' && f.type !== 'quantity') {
         delete out.min;
         delete out.max;
       }
@@ -194,6 +205,30 @@ export function BuilderPage({ templateId }: { templateId?: string }) {
                 <div>
                   <label htmlFor={`maxn-${f.id}`} className="mb-1 block text-sm font-medium">Máximo</label>
                   <input id={`maxn-${f.id}`} type="number" className="input" value={f.max ?? ''} onChange={(e) => update(f.id, { max: num(e.target.value) })} />
+                </div>
+              </div>
+            )}
+
+            {f.type === 'quantity' && (
+              <div className="space-y-3">
+                <div>
+                  <label htmlFor={`units-${f.id}`} className="mb-1 block text-sm font-medium">Medidas (una por línea)</label>
+                  <textarea id={`units-${f.id}`} rows={4} className="input" value={f.unitsText ?? ''} onChange={(e) => update(f.id, { unitsText: e.target.value })} />
+                  <p className="mt-1 text-xs text-slate-500">Quien llena elige una de estas medidas. Déjalo vacío para capturar solo la cantidad.</p>
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label htmlFor={`qmin-${f.id}`} className="mb-1 block text-sm font-medium">Mínimo</label>
+                    <input id={`qmin-${f.id}`} type="number" className="input" value={f.min ?? ''} onChange={(e) => update(f.id, { min: num(e.target.value) })} />
+                  </div>
+                  <div>
+                    <label htmlFor={`qmax-${f.id}`} className="mb-1 block text-sm font-medium">Máximo</label>
+                    <input id={`qmax-${f.id}`} type="number" className="input" value={f.max ?? ''} onChange={(e) => update(f.id, { max: num(e.target.value) })} />
+                  </div>
+                  <div>
+                    <label htmlFor={`qstep-${f.id}`} className="mb-1 block text-sm font-medium">Incremento</label>
+                    <input id={`qstep-${f.id}`} type="number" min={0} step="any" placeholder="1" className="input" value={f.step ?? ''} onChange={(e) => update(f.id, { step: num(e.target.value) })} />
+                  </div>
                 </div>
               </div>
             )}
