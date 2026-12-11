@@ -13,6 +13,8 @@ import { downloadText } from '../lib/download.ts';
 import { errorMessage, formatDateTime } from '../lib/format.ts';
 import { describeSelection, formatQuantity, isMediaRef, isQuantity } from '../lib/validation.ts';
 import { Button, EmptyState, ErrorBox, Notice, Spinner } from '../components/ui.tsx';
+import { useIsAdmin } from '../hooks/useIsAdmin.ts';
+import { navigate } from '../lib/router.ts';
 import type { FormField, FormValues, SyncStatus } from '../types.ts';
 
 type Filter = 'all' | SyncStatus;
@@ -33,7 +35,11 @@ const STATUS: Record<SyncStatus, { label: string; cls: string }> = {
 function Media({ mediaId, alt }: { mediaId: string; alt: string }) {
   const { url, missing } = useMediaUrl(mediaId);
   if (missing) return <span className="text-sm text-slate-400">Archivo no disponible</span>;
-  return url ? <img src={url} alt={alt} className="max-h-40 rounded border border-slate-200 bg-white" /> : <span className="text-sm text-slate-400">Cargando…</span>;
+  return url ? (
+    <img src={url} alt={alt} className="max-h-40 rounded border border-slate-200 bg-white" />
+  ) : (
+    <span className="text-sm text-slate-400">Cargando…</span>
+  );
 }
 
 function renderValue(field: FormField, values: FormValues) {
@@ -53,6 +59,7 @@ export function ResponsesPage() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const admin = useIsAdmin();
 
   const rows = useLiveQuery(async () => {
     const all = await db.submissions.orderBy('createdAt').reverse().toArray();
@@ -118,18 +125,23 @@ export function ResponsesPage() {
           <Button disabled={anexo2Count === 0} onClick={() => void exportCsv()}>
             Descargar CSV (Anexo 2){anexo2Count > 0 ? ` · ${anexo2Count}` : ''}
           </Button>
-          <Button
-            variant="ghost"
-            disabled={counts.synced === 0}
-            onClick={() => {
-              if (confirm(`¿Borrar del dispositivo las ${counts.synced} respuestas ya sincronizadas?`)) void submissionsRepo.clearSynced().catch((e) => setError(errorMessage(e)));
-            }}
-          >
-            Limpiar sincronizadas
-          </Button>
+          {admin && (
+            <Button
+              variant="ghost"
+              disabled={counts.synced === 0}
+              onClick={() => {
+                if (confirm(`¿Borrar del dispositivo las ${counts.synced} respuestas ya sincronizadas?`))
+                  void submissionsRepo.clearSynced().catch((e) => setError(errorMessage(e)));
+              }}
+            >
+              Limpiar sincronizadas
+            </Button>
+          )}
         </div>
         {!online && toUpload > 0 && <Notice>Sin conexión: puedes seguir llenando formularios; todo se enviará al volver internet.</Notice>}
-        {usingMockApi && <p className="text-xs text-slate-400">Modo demostración: se usa un servidor simulado local (configura VITE_API_URL para uno real).</p>}
+        {usingMockApi && (
+          <p className="text-xs text-slate-400">Modo demostración: se usa un servidor simulado local (configura VITE_API_URL para uno real).</p>
+        )}
         {result && <Notice>{result}</Notice>}
         {error && <ErrorBox>{error}</ErrorBox>}
       </div>
@@ -164,6 +176,7 @@ export function ResponsesPage() {
                 <div>
                   <p className="font-semibold">{s.templateName}</p>
                   <p className="text-xs text-slate-500">Creada {formatDateTime(s.createdAt)}</p>
+                  {s.editedAt && <p className="text-xs text-slate-500">Editada {formatDateTime(s.editedAt)}</p>}
                   {s.syncedAt && <p className="text-xs text-slate-500">Sincronizada {formatDateTime(s.syncedAt)}</p>}
                 </div>
                 <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${STATUS[s.status].cls}`}>{STATUS[s.status].label}</span>
@@ -181,11 +194,15 @@ export function ResponsesPage() {
                     Reintentar
                   </Button>
                 )}
-                {s.status !== 'syncing' && (
+                {s.status !== 'syncing' && <Button onClick={() => navigate(`/edit/${s.id}`)}>Editar</Button>}
+                {admin && s.status !== 'syncing' && (
                   <Button
                     variant="ghost"
                     onClick={() => {
-                      const msg = s.status === 'synced' ? '¿Borrar esta respuesta del dispositivo?' : 'Esta respuesta AÚN NO se ha subido. ¿Borrarla definitivamente?';
+                      const msg =
+                        s.status === 'synced'
+                          ? '¿Borrar esta respuesta del dispositivo?'
+                          : 'Esta respuesta AÚN NO se ha subido. ¿Borrarla definitivamente?';
                       if (confirm(msg)) void submissionsRepo.remove(s.id).catch((e) => setError(errorMessage(e)));
                     }}
                   >
@@ -197,7 +214,9 @@ export function ResponsesPage() {
                 <dl className="mt-3 space-y-2 border-t border-slate-100 pt-3 text-sm">
                   {s.fieldsSnapshot.map((f) =>
                     f.type === 'section' ? (
-                      <h4 key={f.id} className="border-b border-slate-200 pt-3 text-xs font-bold uppercase text-blue-800">{f.label}</h4>
+                      <h4 key={f.id} className="border-b border-slate-200 pt-3 text-xs font-bold uppercase text-blue-800">
+                        {f.label}
+                      </h4>
                     ) : (
                       <div key={f.id}>
                         <dt className="text-xs font-medium text-slate-500">{f.label}</dt>

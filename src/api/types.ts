@@ -3,7 +3,10 @@
  * (ver httpApi.ts) o ajustar las rutas ahí.
  *
  *   POST {API_URL}/submissions
- *     Headers: Idempotency-Key: <submission.id>   (reintentos seguros, sin duplicados)
+ *     Headers: Idempotency-Key: <submission.id>          (reintentos seguros, sin duplicados)
+ *              Idempotency-Key: <submission.id>:r<n>     (edición n de una respuesta ya enviada)
+ *     Una respuesta editada se reenvía con el MISMO `id` y `revision` mayor: el servidor debe
+ *     reemplazar la versión anterior (y quedarse con la de `revision` más alta).
  *     Body:    multipart/form-data
  *                payload       -> JSON (SubmissionPayload sin los Blobs)
  *                file:<mediaId> -> cada foto/firma
@@ -24,6 +27,9 @@ export interface SubmissionPayload {
   templateName: string;
   templateVersion: number;
   createdAt: number;
+  /** 0 = original; n = n-ésima edición (reemplaza a las anteriores con el mismo `id`). */
+  revision: number;
+  editedAt?: number;
   /** Los campos foto/firma llegan como `{ mediaId }`; el archivo viene en `files`. */
   values: Record<string, unknown>;
   files: UploadFile[];

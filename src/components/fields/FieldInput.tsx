@@ -16,10 +16,12 @@ interface Props {
   /** Casillas con cantidad por opción: mapa opción → cantidad y su setter. */
   qty?: FieldValue;
   onQtyChange?: (v: FieldValue) => void;
+  /** Editando una respuesta enviada: las fotos/firmas reemplazadas no se borran hasta guardar. */
+  keepReplacedMedia?: boolean;
 }
 
 /** Renderiza un campo según su tipo, con etiqueta, ayuda y mensaje de error accesibles. */
-export function FieldInput({ field, value, error, ownerId, onChange, qty, onQtyChange }: Props) {
+export function FieldInput({ field, value, error, ownerId, onChange, qty, onQtyChange, keepReplacedMedia }: Props) {
   if (field.type === 'section') {
     return (
       <div className="pt-6">
@@ -167,10 +169,10 @@ export function FieldInput({ field, value, error, ownerId, onChange, qty, onQtyC
       break;
     }
     case 'signature':
-      control = <SignaturePad id={id} ownerId={ownerId} value={isMediaRef(value) ? value : null} onChange={onChange} invalid={invalid} />;
+      control = <SignaturePad id={id} ownerId={ownerId} value={isMediaRef(value) ? value : null} onChange={onChange} invalid={invalid} keepReplaced={keepReplacedMedia} />;
       break;
     case 'photo':
-      control = <PhotoInput id={id} ownerId={ownerId} value={isMediaRef(value) ? value : null} onChange={onChange} invalid={invalid} />;
+      control = <PhotoInput id={id} ownerId={ownerId} value={isMediaRef(value) ? value : null} onChange={onChange} invalid={invalid} keepReplaced={keepReplacedMedia} />;
       break;
   }
 

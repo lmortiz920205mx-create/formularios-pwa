@@ -6,6 +6,7 @@ export interface MockServerRecord {
   id: string; // = submission.id (idempotencia)
   serverId: string;
   receivedAt: number;
+  revision?: number;
   payload: unknown;
 }
 

@@ -51,6 +51,44 @@ export const submissionsRepo = {
 
   get: (id: string) => db.submissions.get(id),
 
+  /**
+   * Guarda la edición de una respuesta: sube `revision` y la regresa a la cola para reenviarla.
+   * Se valida y normaliza con los campos con que se llenó (`fieldsSnapshot`). Borra fotos/firmas
+   * que la edición reemplazó o quitó.
+   */
+  async update(id: string, rawValues: FormValues): Promise<Submission> {
+    return db.transaction('rw', db.submissions, db.media, async () => {
+      const s = await db.submissions.get(id);
+      if (!s) throw new Error('La respuesta ya no existe.');
+      if (s.status === 'syncing') throw new Error('Se está subiendo en este momento. Intenta de nuevo en unos segundos.');
+      const values = normalizeValues(s.fieldsSnapshot, rawValues);
+      const now = Date.now();
+      const updated: Submission = {
+        ...s,
+        values,
+        revision: (s.revision ?? 0) + 1,
+        editedAt: now,
+        updatedAt: now,
+        status: 'pending',
+        attempts: 0,
+        lastError: undefined,
+        retryable: undefined,
+        nextRetryAt: undefined,
+      };
+      await db.submissions.put(updated);
+      await submissionsRepo.discardUnusedMedia(id, values);
+      return updated;
+    });
+  },
+
+  /** Borra los archivos de la respuesta que ya no aparecen en `keepValues` (p. ej. al cancelar o guardar una edición). */
+  async discardUnusedMedia(id: string, keepValues: FormValues): Promise<void> {
+    const s = await db.submissions.get(id);
+    const keep = new Set(collectMediaIds(s?.fieldsSnapshot ?? [], keepValues));
+    const owned = await db.media.where('ownerId').equals(id).primaryKeys();
+    await db.media.bulkDelete(owned.filter((m) => !keep.has(m)));
+  },
+
   async countByStatus(): Promise<Record<SyncStatus, number>> {
     const statuses: SyncStatus[] = ['pending', 'syncing', 'error', 'synced'];
     const counts = await Promise.all(statuses.map((s) => db.submissions.where('status').equals(s).count()));
@@ -75,14 +113,23 @@ export const submissionsRepo = {
 
   markSyncing: (id: string) => db.submissions.update(id, { status: 'syncing', updatedAt: Date.now() }),
 
-  markSynced: (id: string, serverId: string) =>
-    db.submissions.update(id, {
-      status: 'synced',
-      serverId,
-      syncedAt: Date.now(),
-      updatedAt: Date.now(),
-      lastError: undefined,
-      nextRetryAt: undefined,
+  /**
+   * Marca como subida la `revision` que se envió. Si mientras tanto la editaron (otra revisión),
+   * queda en `pending` para subir también la versión nueva.
+   */
+  markSynced: (id: string, serverId: string, sentRevision = 0) =>
+    db.transaction('rw', db.submissions, async () => {
+      const s = await db.submissions.get(id);
+      if (!s) return;
+      const stale = (s.revision ?? 0) !== sentRevision;
+      await db.submissions.update(id, {
+        status: stale ? 'pending' : 'synced',
+        serverId,
+        syncedAt: Date.now(),
+        updatedAt: Date.now(),
+        lastError: undefined,
+        nextRetryAt: undefined,
+      });
     }),
 
   /** Falló por red: no es culpa de la respuesta, vuelve a la cola sin sumar intentos. */

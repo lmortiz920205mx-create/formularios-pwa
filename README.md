@@ -22,6 +22,23 @@ Al abrir la app por primera vez se instala sola la plantilla **Anexo 2 - Recopil
 Diferencias con el Google Form: las 3 cuadrículas (entorno de 50 m, sanitarios, mobiliario) pasan a ser una pregunta Sí/No por fila,
 y la opción "Otro" de las casillas de vías de acceso / compañías es un campo de texto aparte (`*_otro`).
 
+## Usuarios y administrador
+
+La app abre siempre como **usuario**: puede llenar formularios y, en *Respuestas*, ver, **editar**, reintentar y descargar el CSV.
+No puede crear, editar ni eliminar formularios, ni borrar respuestas.
+
+El **administrador** toca *Administrador* (arriba) y escribe el PIN: puede hacer todo. La sesión dura hasta cerrar la app
+o tocar *Salir*. Tras 5 PIN incorrectos hay que esperar 1 minuto.
+
+- El PIN se define en GitHub: **Settings → Secrets and variables → Actions → New repository secret**, nombre `ADMIN_PIN`.
+  El workflow solo publica su hash SHA-256; si falta el secreto, la publicación falla (y queda la versión anterior).
+- Para cambiar el PIN: edita el secreto y vuelve a ejecutar el workflow (Actions → *Run workflow*).
+- En local: pon `VITE_ADMIN_PIN_HASH` en `.env.local` (ver `.env.example`).
+- Es un control de uso, no seguridad fuerte: todo corre en el teléfono y alguien con conocimientos técnicos podría saltárselo.
+  Para seguridad real hace falta un backend con inicio de sesión.
+
+Editar una respuesta ya enviada la regresa a la cola y se reenvía con el mismo `id` y `revision` mayor (ver contrato).
+
 ## Cómo probar el modo offline
 
 1. `npm run build && npm run preview`, abre la URL una vez con internet (se precachea la app).
@@ -54,7 +71,7 @@ tests/                       validation.test.ts
 
 ```
 POST {VITE_API_URL}/submissions
-  Idempotency-Key: <submission.id>
+  Idempotency-Key: <submission.id>           (o <submission.id>:r<n> si es la edición n)
   multipart/form-data: payload (JSON) + file:<mediaId> por cada foto/firma
   → 200/201 { "id": "..." }
   → 4xx rechazo definitivo (estado `error`, solo reintento manual)
@@ -62,7 +79,8 @@ POST {VITE_API_URL}/submissions
 ```
 
 El servidor debe tratar `Idempotency-Key` repetida como el mismo registro (la app puede reenviar si no llegó a
-guardar la confirmación). Para otro formato de API, edita solo `src/api/httpApi.ts`.
+guardar la confirmación). Una respuesta editada llega con el mismo `id` y `revision` mayor en el payload: debe
+reemplazar a la anterior (quedarse con la `revision` más alta). Para otro formato de API, edita solo `src/api/httpApi.ts`.
 
 ## Límites conocidos
 

@@ -6,11 +6,13 @@ import { ANEXO2_ID } from '../data/anexo2.ts';
 import { navigate } from '../lib/router.ts';
 import { errorMessage, formatDateTime } from '../lib/format.ts';
 import { Button, EmptyState, ErrorBox, Spinner } from '../components/ui.tsx';
+import { useIsAdmin } from '../hooks/useIsAdmin.ts';
 
 export function TemplatesPage() {
   const templates = useLiveQuery(() => db.templates.orderBy('updatedAt').reverse().toArray(), []);
   const draftIds = useLiveQuery(() => db.drafts.toCollection().primaryKeys(), [], [] as string[]);
   const [error, setError] = useState<string | null>(null);
+  const admin = useIsAdmin();
 
   const run = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -29,12 +31,14 @@ export function TemplatesPage() {
 
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-semibold">Mis formularios</h2>
-        <Button variant="primary" onClick={() => navigate('/builder')}>
-          + Nueva plantilla
-        </Button>
+        {admin && (
+          <Button variant="primary" onClick={() => navigate('/builder')}>
+            + Nueva plantilla
+          </Button>
+        )}
       </div>
 
-      {templates.length > 0 && !templates.some((t) => t.id === ANEXO2_ID) && (
+      {admin && templates.length > 0 && !templates.some((t) => t.id === ANEXO2_ID) && (
         <Button variant="ghost" onClick={() => void run(() => templatesRepo.installAnexo2())}>
           Restaurar plantilla Anexo 2
         </Button>
@@ -43,15 +47,21 @@ export function TemplatesPage() {
       {templates.length === 0 ? (
         <EmptyState
           title="Aún no hay formularios"
-          text="Crea tu primera plantilla o carga una de ejemplo. Todo se guarda en este dispositivo y funciona sin internet."
+          text={
+            admin
+              ? 'Crea tu primera plantilla o carga una de ejemplo. Todo se guarda en este dispositivo y funciona sin internet.'
+              : 'Pide al administrador que cargue los formularios en este dispositivo.'
+          }
           action={
-            <>
-              <Button variant="primary" onClick={() => navigate('/builder')}>
-                Crear plantilla
-              </Button>
-              <Button onClick={() => void run(() => templatesRepo.installAnexo2())}>Cargar Anexo 2</Button>
-              <Button onClick={() => void run(() => templatesRepo.seedExample())}>Cargar ejemplo</Button>
-            </>
+            admin && (
+              <>
+                <Button variant="primary" onClick={() => navigate('/builder')}>
+                  Crear plantilla
+                </Button>
+                <Button onClick={() => void run(() => templatesRepo.installAnexo2())}>Cargar Anexo 2</Button>
+                <Button onClick={() => void run(() => templatesRepo.seedExample())}>Cargar ejemplo</Button>
+              </>
+            )
           }
         />
       ) : (
@@ -74,15 +84,19 @@ export function TemplatesPage() {
                 <Button variant="primary" onClick={() => navigate(`/fill/${t.id}`)}>
                   {draftIds.includes(t.id) ? 'Continuar' : 'Llenar'}
                 </Button>
-                <Button onClick={() => navigate(`/builder/${t.id}`)}>Editar</Button>
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    if (confirm(`¿Eliminar "${t.name}"? Las respuestas ya enviadas se conservan.`)) void run(() => templatesRepo.remove(t.id));
-                  }}
-                >
-                  Eliminar
-                </Button>
+                {admin && (
+                  <>
+                    <Button onClick={() => navigate(`/builder/${t.id}`)}>Editar</Button>
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        if (confirm(`¿Eliminar "${t.name}"? Las respuestas ya enviadas se conservan.`)) void run(() => templatesRepo.remove(t.id));
+                      }}
+                    >
+                      Eliminar
+                    </Button>
+                  </>
+                )}
               </div>
             </li>
           ))}

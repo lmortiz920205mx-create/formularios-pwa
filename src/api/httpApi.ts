@@ -20,7 +20,7 @@ export function createHttpApi(baseUrl: string, token?: string): ApiClient {
           method: 'POST',
           body: form,
           headers: {
-            'Idempotency-Key': p.id,
+            'Idempotency-Key': p.revision ? `${p.id}:r${p.revision}` : p.id,
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
           signal: controller.signal,

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { ConnectionBadge } from './ConnectionBadge.tsx';
+import { AdminButton } from './AdminButton.tsx';
 import { navigate } from '../lib/router.ts';
 import { useSyncCounts } from '../hooks/useSyncCounts.ts';
 
@@ -24,7 +25,10 @@ export function Layout({ section, children }: { section: 'forms' | 'responses'; 
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="flex items-center justify-between gap-2 px-4 pb-1 pt-3">
           <h1 className="text-lg font-bold text-blue-800">Formularios</h1>
-          <ConnectionBadge />
+          <div className="flex items-center gap-3">
+            <AdminButton />
+            <ConnectionBadge />
+          </div>
         </div>
         <nav className="flex">
           <NavLink to="/" active={section === 'forms'}>

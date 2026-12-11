@@ -99,6 +99,9 @@ export interface Submission {
   nextRetryAt?: number;
   syncedAt?: number;
   serverId?: string;
+  /** Veces que se editó después de enviarla (0/undefined = original). Cada edición se vuelve a subir. */
+  revision?: number;
+  editedAt?: number;
 }
 
 export interface MediaRecord {

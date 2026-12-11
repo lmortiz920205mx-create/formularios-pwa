@@ -10,10 +10,12 @@ interface Props {
   value: MediaRef | null | undefined;
   onChange: (v: MediaRef | null) => void;
   invalid?: boolean;
+  /** Editando una respuesta: no borra el archivo anterior al cambiarlo/quitarlo (se limpia al guardar o cancelar). */
+  keepReplaced?: boolean;
 }
 
 /** Firma con el dedo/mouse. Al levantar el trazo se guarda como PNG en IndexedDB. */
-export function SignaturePad({ id, ownerId, value, onChange, invalid }: Props) {
+export function SignaturePad({ id, ownerId, value, onChange, invalid, keepReplaced }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const dirty = useRef(false);
@@ -79,7 +81,7 @@ export function SignaturePad({ id, ownerId, value, onChange, invalid }: Props) {
 
   const clear = async () => {
     dirty.current = false;
-    if (value) await mediaRepo.remove(value.mediaId).catch(() => undefined);
+    if (value && !keepReplaced) await mediaRepo.remove(value.mediaId).catch(() => undefined);
     onChange(null);
   };
 

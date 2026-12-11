@@ -1,13 +1,15 @@
 import { Component, useEffect, type ErrorInfo, type ReactNode } from 'react';
 import { PwaStatus } from './components/PwaStatus.tsx';
 import { Layout } from './components/Layout.tsx';
-import { Button, ErrorBox } from './components/ui.tsx';
+import { Button, EmptyState, ErrorBox } from './components/ui.tsx';
 import { BuilderPage } from './pages/BuilderPage.tsx';
 import { FillPage } from './pages/FillPage.tsx';
+import { EditResponsePage } from './pages/EditResponsePage.tsx';
 import { ResponsesPage } from './pages/ResponsesPage.tsx';
 import { TemplatesPage } from './pages/TemplatesPage.tsx';
 import { navigate, useRoute } from './lib/router.ts';
 import { startSyncTriggers } from './sync/triggers.ts';
+import { useIsAdmin } from './hooks/useIsAdmin.ts';
 
 /** Evita pantalla en blanco si algo falla al renderizar; los datos siguen a salvo en IndexedDB. */
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
@@ -40,14 +42,29 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
 function Router() {
   const path = useRoute();
   const [, section, id] = path.split('/');
+  const admin = useIsAdmin();
 
   switch (section) {
     case 'builder':
-      return <Layout section="forms"><BuilderPage key={id ?? 'new'} templateId={id} /></Layout>;
+      return (
+        <Layout section="forms">
+          {admin ? (
+            <BuilderPage key={id ?? 'new'} templateId={id} />
+          ) : (
+            <EmptyState
+              title="Solo el administrador puede crear o editar formularios"
+              text='Toca "Administrador" arriba e ingresa el PIN.'
+              action={<Button onClick={() => navigate('/')}>Volver</Button>}
+            />
+          )}
+        </Layout>
+      );
     case 'fill':
       return id ? <Layout section="forms"><FillPage key={id} templateId={id} /></Layout> : <TemplatesRoute />;
     case 'responses':
       return <Layout section="responses"><ResponsesPage /></Layout>;
+    case 'edit':
+      return id ? <Layout section="responses"><EditResponsePage key={id} submissionId={id} /></Layout> : <TemplatesRoute />;
     default:
       return <TemplatesRoute />;
   }

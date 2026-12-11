@@ -53,7 +53,7 @@ async function run(manual: boolean): Promise<SyncResult> {
     await submissionsRepo.markSyncing(sub.id);
     try {
       const { serverId } = await api.submit(await buildPayload(sub));
-      await submissionsRepo.markSynced(sub.id, serverId);
+      await submissionsRepo.markSynced(sub.id, serverId, sub.revision ?? 0);
       result.synced++;
     } catch (e) {
       if (e instanceof NetworkError) {
@@ -87,6 +87,8 @@ async function buildPayload(sub: Submission): Promise<SubmissionPayload> {
     templateName: sub.templateName,
     templateVersion: sub.templateVersion,
     createdAt: sub.createdAt,
+    revision: sub.revision ?? 0,
+    ...(sub.editedAt ? { editedAt: sub.editedAt } : {}),
     values: sub.values as Record<string, unknown>,
     files,
   };

@@ -26,9 +26,11 @@ interface Props {
   value: MediaRef | null | undefined;
   onChange: (v: MediaRef | null) => void;
   invalid?: boolean;
+  /** Editando una respuesta: no borra el archivo anterior al cambiarlo/quitarlo (se limpia al guardar o cancelar). */
+  keepReplaced?: boolean;
 }
 
-export function PhotoInput({ id, ownerId, value, onChange, invalid }: Props) {
+export function PhotoInput({ id, ownerId, value, onChange, invalid, keepReplaced }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +43,7 @@ export function PhotoInput({ id, ownerId, value, onChange, invalid }: Props) {
     try {
       const blob = await compress(file);
       const mediaId = await mediaRepo.save(blob, ownerId);
-      if (value) await mediaRepo.remove(value.mediaId).catch(() => undefined); // no dejar huérfanos
+      if (value && !keepReplaced) await mediaRepo.remove(value.mediaId).catch(() => undefined); // no dejar huérfanos
       onChange({ mediaId });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo guardar la foto.');
@@ -52,7 +54,7 @@ export function PhotoInput({ id, ownerId, value, onChange, invalid }: Props) {
   };
 
   const remove = async () => {
-    if (value) await mediaRepo.remove(value.mediaId).catch(() => undefined);
+    if (value && !keepReplaced) await mediaRepo.remove(value.mediaId).catch(() => undefined);
     onChange(null);
   };
 

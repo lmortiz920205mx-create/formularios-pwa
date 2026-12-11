@@ -20,6 +20,16 @@ jobs:
           node-version: 22
       - run: npm install
       - run: npm test
+      # El PIN de administrador nunca va en el código: se toma del secreto ADMIN_PIN y solo se publica su hash.
+      - name: Hash del PIN de administrador
+        env:
+          ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
+        run: |
+          if [ -z "$ADMIN_PIN" ]; then
+            echo "::error::Falta el secreto ADMIN_PIN (Settings > Secrets and variables > Actions). Sin él nadie podría administrar formularios."
+            exit 1
+          fi
+          echo "VITE_ADMIN_PIN_HASH=$(printf 'formularios-pwa:%s' "$ADMIN_PIN" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_ENV"
       - run: npm run build
         env:
           VITE_BASE: /${{ github.event.repository.name }}/
