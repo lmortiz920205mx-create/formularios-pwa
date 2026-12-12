@@ -1,22 +1,10 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { ANEXO2_MARCAS, ANEXO2_PAGINAS, ANEXO2_TEXTOS, type TextoPos } from '../data/anexo2Layout.ts';
-import { anexo2Llenado } from '../lib/anexo2Formato.ts';
+import { anexo2Llenado, ENCABEZADO, fitSize, maxSize } from '../lib/anexo2Formato.ts';
 import type { FormValues } from '../types.ts';
 
 const BASE = import.meta.env.BASE_URL;
 const ANCHO_PX = 816; // 8.5 in a 96 dpi
-/** Filas de encabezado que el formato repite en cada hoja (proceso y órgano). */
-const ENCABEZADO = new Set(['tipo_proceso', 'organo']);
-/** Las respuestas van en Arial 8–9 como en generar.py; solo el encabezado conserva su tamaño. */
-const maxSize = (k: string, fs: number) => (ENCABEZADO.has(k) ? fs : Math.min(fs, 9));
-
-/** Letra que cabe: se reduce (hasta 5.5 pt) si el texto no entra en el espacio de la línea. */
-function fitSize(text: string, width: number, max: number, lines = 1): number {
-  const avg = 0.56; // ancho medio de un carácter en Arial, en "em"
-  const fit = (width * lines * 0.97) / Math.max(1, text.length * avg);
-  return Math.max(5.5, Math.min(max, Math.floor(fit * 4) / 4));
-}
-
 function Texto({ k, text }: { k: string; text: string }) {
   const p: TextoPos = ANEXO2_TEXTOS[k];
   const max = maxSize(k, p.fs);

@@ -70,3 +70,16 @@ export function anexo2Llenado(values: FormValues): Anexo2Llenado {
   if (!textos.tiempo_tel_publico) textos.tiempo_tel_publico = 'Hrs.          Min.';
   return { textos, marcas };
 }
+
+/** Filas de encabezado que el formato repite en cada hoja (proceso y órgano). */
+export const ENCABEZADO = new Set(['tipo_proceso', 'organo']);
+/** Las respuestas van en Arial 8–9 como en generar.py; solo el encabezado conserva su tamaño. */
+export const maxSize = (k: string, fs: number) => (ENCABEZADO.has(k) ? fs : Math.min(fs, 9));
+
+/** Letra que cabe: se reduce (hasta 5.5 pt) si el texto no entra en el espacio de la línea. */
+export function fitSize(text: string, width: number, max: number, lines = 1): number {
+  const avg = 0.56; // ancho medio de un carácter en Arial, en "em"
+  const fit = (width * lines * 0.97) / Math.max(1, text.length * avg);
+  return Math.max(5.5, Math.min(max, Math.floor(fit * 4) / 4));
+}
+

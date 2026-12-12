@@ -7,6 +7,7 @@ import { isMediaRef } from '../lib/validation.ts';
 import { goBack, navigate } from '../lib/router.ts';
 import { formatDateTime } from '../lib/format.ts';
 import { Button, EmptyState, Spinner } from '../components/ui.tsx';
+import { PdfShareButtons } from '../components/PdfShareButtons.tsx';
 import { CedulaFotosPanel } from '../components/CedulaFotosPanel.tsx';
 import type { FormValues } from '../types.ts';
 
@@ -81,13 +82,14 @@ export function CedulaPrintPage({ submissionId }: { submissionId: string }) {
     <div className="bg-slate-200 print:bg-white">
       <div className="no-print sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-slate-300 bg-white px-4 py-2">
         <Button variant="primary" onClick={() => window.print()}>
-          Imprimir / Guardar PDF
+          Imprimir
         </Button>
         <Button onClick={() => navigate(`/edit/${sub.id}`)}>Editar</Button>
         <Button variant="ghost" onClick={() => goBack('/responses')}>
           Volver
         </Button>
-        <p className="w-full text-xs text-slate-500">En el diálogo de impresión elige “Guardar como PDF”, tamaño Carta.</p>
+        <PdfShareButtons sub={sub} />
+        <p className="w-full text-xs text-slate-500">“Compartir PDF” lo envía por WhatsApp u otra app; “Imprimir” usa el diálogo del navegador (tamaño Carta).</p>
       </div>
 
       <CedulaFotosPanel c={c} values={v} />
