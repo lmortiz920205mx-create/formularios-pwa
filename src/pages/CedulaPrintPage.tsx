@@ -4,7 +4,7 @@ import { db } from '../storage/db.ts';
 import { cedulaFor, FOTOS_POR_PARADA, fotoParadaId, OTROS_INTEGRANTES, RESULTADOS } from '../data/cedulas.ts';
 import { useMediaUrl } from '../hooks/useMediaUrl.ts';
 import { isMediaRef } from '../lib/validation.ts';
-import { navigate } from '../lib/router.ts';
+import { goBack, navigate } from '../lib/router.ts';
 import { formatDateTime } from '../lib/format.ts';
 import { Button, EmptyState, Spinner } from '../components/ui.tsx';
 import { CedulaFotosPanel } from '../components/CedulaFotosPanel.tsx';
@@ -84,7 +84,7 @@ export function CedulaPrintPage({ submissionId }: { submissionId: string }) {
           Imprimir / Guardar PDF
         </Button>
         <Button onClick={() => navigate(`/edit/${sub.id}`)}>Editar</Button>
-        <Button variant="ghost" onClick={() => navigate('/responses')}>
+        <Button variant="ghost" onClick={() => goBack('/responses')}>
           Volver
         </Button>
         <p className="w-full text-xs text-slate-500">En el diálogo de impresión elige “Guardar como PDF”, tamaño Carta.</p>

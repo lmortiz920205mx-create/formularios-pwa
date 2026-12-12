@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { Anexo2Formato } from '../components/Anexo2Formato.tsx';
 import { db } from '../storage/db.ts';
 import { ANEXO2_ID } from '../data/anexo2.ts';
 import { useMediaUrl } from '../hooks/useMediaUrl.ts';
 import { describeSelection, formatQuantity, isMediaRef, isQuantity } from '../lib/validation.ts';
-import { navigate } from '../lib/router.ts';
+import { goBack, navigate } from '../lib/router.ts';
 import { formatDateTime } from '../lib/format.ts';
 import { Button, EmptyState, Spinner } from '../components/ui.tsx';
 import type { FormField, FormValues, Submission } from '../types.ts';
@@ -51,6 +53,8 @@ function subtitle(s: Submission): string | null {
 /** Cualquier respuesta (p. ej. Anexo 2) en formato imprimible, para guardar como PDF desde el navegador. */
 export function SubmissionPrintPage({ submissionId }: { submissionId: string }) {
   const sub = useLiveQuery(() => db.submissions.get(submissionId).then((s) => s ?? null), [submissionId]);
+  /** Anexo 2: formato oficial (por defecto) o tabla simple. */
+  const [vista, setVista] = useState<'formato' | 'tabla'>('formato');
   if (sub === undefined) return <Spinner label="Preparando documento…" />;
   if (!sub)
     return (
@@ -60,6 +64,7 @@ export function SubmissionPrintPage({ submissionId }: { submissionId: string }) 
     );
 
   const sections = bySection(sub.fieldsSnapshot);
+  const esAnexo2 = sub.templateId === ANEXO2_ID;
   const sub2 = subtitle(sub);
 
   return (
@@ -69,11 +74,22 @@ export function SubmissionPrintPage({ submissionId }: { submissionId: string }) 
           Imprimir / Guardar PDF
         </Button>
         <Button onClick={() => navigate(`/edit/${sub.id}`)}>Editar</Button>
-        <Button variant="ghost" onClick={() => navigate('/responses')}>
+        <Button variant="ghost" onClick={() => goBack('/responses')}>
           Volver
         </Button>
-        <p className="w-full text-xs text-slate-500">En el diálogo de impresión elige “Guardar como PDF”, tamaño Carta.</p>
+        {esAnexo2 && (
+          <Button variant="ghost" onClick={() => setVista(vista === 'formato' ? 'tabla' : 'formato')}>
+            {vista === 'formato' ? 'Ver como tabla' : 'Ver formato oficial'}
+          </Button>
+        )}
+        <p className="w-full text-xs text-slate-500">En el diálogo de impresión elige “Guardar como PDF”, tamaño Carta{esAnexo2 && vista === 'formato' ? ' y márgenes “Ninguno” si aparece la opción' : ''}.</p>
       </div>
+
+      {esAnexo2 && vista === 'formato' ? (
+        <div className="py-2 print:py-0">
+          <Anexo2Formato values={sub.values} />
+        </div>
+      ) : (
 
       <div className="cedula mx-auto bg-white text-[8.5pt] leading-tight text-black">
         <section className="cedula-page">
@@ -113,6 +129,7 @@ export function SubmissionPrintPage({ submissionId }: { submissionId: string }) 
           </p>
         </section>
       </div>
+      )}
     </div>
   );
 }

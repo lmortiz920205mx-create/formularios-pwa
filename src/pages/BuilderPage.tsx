@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { templatesRepo } from '../storage/templatesRepo.ts';
 import { uid } from '../lib/id.ts';
-import { navigate } from '../lib/router.ts';
+import { goBack, navigate } from '../lib/router.ts';
 import { errorMessage } from '../lib/format.ts';
 import { hasTemplateErrors, quantityChoices, validateTemplate, type TemplateErrors } from '../lib/validation.ts';
 import { Button, EmptyState, ErrorBox, Spinner } from '../components/ui.tsx';
@@ -165,7 +165,7 @@ export function BuilderPage({ templateId }: { templateId?: string }) {
     setSaveError(null);
     try {
       await templatesRepo.save({ id: templateId, name, description, fields: clean });
-      navigate('/');
+      goBack('/');
     } catch (e) {
       setSaveError(errorMessage(e));
       setSaving(false);
@@ -328,7 +328,7 @@ export function BuilderPage({ templateId }: { templateId?: string }) {
         <Button variant="primary" className="flex-1" disabled={saving} onClick={() => void save()}>
           {saving ? 'Guardando…' : 'Guardar plantilla'}
         </Button>
-        <Button onClick={() => navigate('/')}>Cancelar</Button>
+        <Button onClick={() => goBack('/')}>Cancelar</Button>
       </div>
     </div>
   );

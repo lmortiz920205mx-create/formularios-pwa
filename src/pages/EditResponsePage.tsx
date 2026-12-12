@@ -3,7 +3,7 @@ import { submissionsRepo } from '../storage/submissionsRepo.ts';
 import { syncPending } from '../sync/syncEngine.ts';
 import { requestBackgroundSync } from '../sync/triggers.ts';
 import { coerceValues, qtyKey, validateValues, type FieldErrors } from '../lib/validation.ts';
-import { navigate } from '../lib/router.ts';
+import { goBack, navigate } from '../lib/router.ts';
 import { errorMessage, formatDateTime } from '../lib/format.ts';
 import { FieldInput } from '../components/fields/FieldInput.tsx';
 import { Button, EmptyState, ErrorBox, Notice, Spinner } from '../components/ui.tsx';
@@ -72,7 +72,7 @@ export function EditResponsePage({ submissionId }: { submissionId: string }) {
       saved.current = true;
       void requestBackgroundSync();
       if (navigator.onLine) void syncPending();
-      navigate('/responses');
+      goBack('/responses');
     } catch (e) {
       setError(`No se pudo guardar la edición: ${errorMessage(e)}`);
       setSaving(false);
@@ -128,7 +128,7 @@ export function EditResponsePage({ submissionId }: { submissionId: string }) {
         <Button type="submit" variant="primary" className="flex-1" disabled={saving}>
           {saving ? 'Guardando…' : 'Guardar cambios'}
         </Button>
-        <Button onClick={() => navigate('/responses')}>Cancelar</Button>
+        <Button onClick={() => goBack('/responses')}>Cancelar</Button>
       </div>
     </form>
   );

@@ -6,7 +6,7 @@ import { submissionsRepo } from '../storage/submissionsRepo.ts';
 import { syncPending } from '../sync/syncEngine.ts';
 import { requestBackgroundSync } from '../sync/triggers.ts';
 import { coerceValues, defaultValues, qtyKey, validateValues, type FieldErrors } from '../lib/validation.ts';
-import { navigate } from '../lib/router.ts';
+import { goBack, navigate } from '../lib/router.ts';
 import { errorMessage, formatTime } from '../lib/format.ts';
 import { FieldInput } from '../components/fields/FieldInput.tsx';
 import { Button, EmptyState, ErrorBox, Notice, Spinner } from '../components/ui.tsx';
@@ -56,11 +56,15 @@ export function FillPage({ templateId }: { templateId: string }) {
   // Los campos que aún no se han tocado toman su valor predeterminado (datos ya conocidos, p. ej. de la programación).
   useEffect(() => {
     if (!template || !ready) return;
-    const coerced = coerceValues(template.fields, { ...defaultValues(template.fields), ...valuesRef.current });
-    if (JSON.stringify(coerced) !== JSON.stringify(valuesRef.current)) {
-      valuesRef.current = coerced;
-      dirty.current = true;
-      setValues(coerced);
+    // Solo se guarda borrador si cambió algo capturado; los valores predeterminados por sí solos no crean
+    // un borrador (si no, al abrir o descartar un formulario prellenado volvería a aparecer como "Borrador").
+    const captured = coerceValues(template.fields, valuesRef.current);
+    const changedCaptured = JSON.stringify(captured) !== JSON.stringify(valuesRef.current);
+    const merged = { ...defaultValues(template.fields), ...captured };
+    if (changedCaptured || JSON.stringify(merged) !== JSON.stringify(valuesRef.current)) {
+      valuesRef.current = merged;
+      if (changedCaptured) dirty.current = true;
+      setValues(merged);
     }
   }, [template, ready]);
 
@@ -160,7 +164,7 @@ export function FillPage({ templateId }: { templateId: string }) {
 
   if (template === undefined || !ready) return <Spinner label="Abriendo formulario…" />;
   if (template === null)
-    return <EmptyState title="Este formulario ya no existe" action={<Button onClick={() => navigate('/')}>Volver</Button>} />;
+    return <EmptyState title="Este formulario ya no existe" action={<Button onClick={() => goBack('/')}>Volver</Button>} />;
 
   if (done) {
     return (
@@ -192,7 +196,7 @@ export function FillPage({ templateId }: { templateId: string }) {
             Llenar otro
           </Button>
           <Button onClick={() => navigate('/responses')}>Ver respuestas</Button>
-          <Button variant="ghost" onClick={() => navigate('/')}>Inicio</Button>
+          <Button variant="ghost" onClick={() => goBack('/')}>Inicio</Button>
         </div>
       </div>
     );
@@ -238,7 +242,7 @@ export function FillPage({ templateId }: { templateId: string }) {
           {submitting ? 'Guardando…' : online ? 'Enviar' : 'Guardar para enviar después'}
         </Button>
         <Button onClick={() => void discardDraft()}>Descartar</Button>
-        <Button variant="ghost" onClick={() => navigate('/')}>Salir</Button>
+        <Button variant="ghost" onClick={() => goBack('/')}>Salir</Button>
       </div>
     </form>
   );

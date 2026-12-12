@@ -58,6 +58,33 @@
   }
 }
 
+/* Anexo 2 sobre su formato oficial: hoja carta exacta, sin márgenes de impresión (el fondo ya los trae). */
+.anexo2-hoja {
+  position: relative;
+  width: 612pt;
+  height: 792pt;
+  margin: 0 auto 8px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
+}
+@page anexo2 {
+  size: letter;
+  margin: 0;
+}
+@media print {
+  .anexo2-hoja {
+    page: anexo2;
+    zoom: 1 !important;
+    margin: 0;
+    box-shadow: none;
+    break-after: page;
+  }
+  .anexo2-hoja:last-child {
+    break-after: auto;
+  }
+}
+
 html {
   -webkit-tap-highlight-color: transparent;
 }
