@@ -174,13 +174,13 @@ export function FillPage({ templateId }: { templateId: string }) {
           </p>
         </Notice>
         <div className="flex flex-wrap gap-2">
-          {savedId && isCedulaTemplate(templateId) && (
-            <Button variant="primary" onClick={() => navigate(`/cedula/${savedId}`)}>
-              Ver cédula / PDF
+          {savedId && (
+            <Button variant="primary" onClick={() => navigate(isCedulaTemplate(templateId) ? `/cedula/${savedId}` : `/imprimir/${savedId}`)}>
+              {isCedulaTemplate(templateId) ? 'Ver cédula / PDF' : 'Ver PDF'}
             </Button>
           )}
           <Button
-            variant={isCedulaTemplate(templateId) ? 'secondary' : 'primary'}
+            variant="secondary"
             onClick={() => {
               submitted.current = false;
               valuesRef.current = template ? defaultValues(template.fields) : {};

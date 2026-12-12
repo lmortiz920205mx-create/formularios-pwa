@@ -7,6 +7,7 @@ import { isMediaRef } from '../lib/validation.ts';
 import { navigate } from '../lib/router.ts';
 import { formatDateTime } from '../lib/format.ts';
 import { Button, EmptyState, Spinner } from '../components/ui.tsx';
+import { CedulaFotosPanel } from '../components/CedulaFotosPanel.tsx';
 import type { FormValues } from '../types.ts';
 
 const BASE = import.meta.env.BASE_URL;
@@ -88,6 +89,8 @@ export function CedulaPrintPage({ submissionId }: { submissionId: string }) {
         </Button>
         <p className="w-full text-xs text-slate-500">En el diálogo de impresión elige “Guardar como PDF”, tamaño Carta.</p>
       </div>
+
+      <CedulaFotosPanel c={c} values={v} />
 
       <div className="cedula mx-auto bg-white text-[9.5pt] leading-snug text-black">
         {/* ---------- Hoja 1 ---------- */}
@@ -181,13 +184,12 @@ export function CedulaPrintPage({ submissionId }: { submissionId: string }) {
               (B: {c.desglose.B} C: {c.desglose.C} E: {c.desglose.E} S: {c.desglose.S} MECVA: {c.desglose.MECVA})
             </span>
           </p>
-        </section>
 
-        {/* ---------- Hoja 2 ---------- */}
-        <section className="cedula-page cedula-break">
-          <Header />
-          <H>4. CROQUIS O IMAGEN DE RUTA</H>
-          <img src={`${BASE}cedulas/croquis-${c.no}.jpg`} alt={`Croquis del recorrido ${c.no}`} className="mx-auto max-h-[78mm] border border-slate-300" />
+          {/* Las secciones 4 a 6 siguen a continuación (sin hoja nueva forzada) para no dejar espacios en blanco. */}
+          <div className="break-inside-avoid">
+            <H>4. CROQUIS O IMAGEN DE RUTA</H>
+            <img src={`${BASE}cedulas/croquis-${c.no}.jpg`} alt={`Croquis del recorrido ${c.no}`} className="mx-auto max-h-[70mm] border border-slate-300" />
+          </div>
           <MediaImg values={v} id="foto_ruta" alt="Captura adicional de la ruta" className="mx-auto mt-2 max-h-[50mm] border border-slate-300" />
           <p className="mt-2">
             <b>Distancia estimada:</b> <span className="underline">&nbsp;{c.km}&nbsp;</span> km
@@ -200,7 +202,7 @@ export function CedulaPrintPage({ submissionId }: { submissionId: string }) {
           </p>
 
           <H>5. RESULTADOS</H>
-          <table className="w-full border-collapse">
+          <table className="w-full break-inside-avoid border-collapse">
             <thead>
               <tr>
                 <Th className="w-[30%]">Aspecto Verificado</Th>
@@ -221,8 +223,10 @@ export function CedulaPrintPage({ submissionId }: { submissionId: string }) {
             </tbody>
           </table>
 
-          <H>6. OBSERVACIONES GENERALES</H>
-          <div className="min-h-[22mm] whitespace-pre-wrap border-b border-black pb-1">{s('obs_generales')}</div>
+          <div className="break-inside-avoid">
+            <H>6. OBSERVACIONES GENERALES</H>
+            <div className="min-h-[14mm] whitespace-pre-wrap border-b border-black pb-1">{s('obs_generales')}</div>
+          </div>
           <MediaImg values={v} id="foto_evidencia" alt="Foto de evidencia" className="mt-2 max-h-[45mm] border border-slate-300" />
 
           <div className="mt-6 grid grid-cols-3 gap-4 break-inside-avoid text-center text-[8.5pt]">
@@ -244,28 +248,35 @@ export function CedulaPrintPage({ submissionId }: { submissionId: string }) {
           </p>
         </section>
 
-        {/* ---------- Anexo fotográfico (solo si hay fotos) ---------- */}
-        {fotosPorParada.length > 0 && (
-          <section className="cedula-page cedula-break">
-            <Header />
-            <H>ANEXO FOTOGRÁFICO · Recorrido {c.no}</H>
-            {fotosPorParada.map(({ n, ids }) => {
-              const p = c.paradas[n - 1];
-              return (
-                <div key={n} className="mb-3 break-inside-avoid">
-                  <p className="mb-1 font-bold">
-                    ({n}) Sección {p.seccion} · {p.tipos} · {p.ubicacion}
-                  </p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {ids.map((id) => (
-                      <MediaImg key={id} values={v} id={id} alt={`Foto ${p.seccion} ${p.tipos}`} className="h-[62mm] w-full border border-slate-300 object-cover" />
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </section>
-        )}
+        {/* ---------- Anexo fotográfico: una hoja por parada (solo las que tienen fotos) ---------- */}
+        {fotosPorParada.map(({ n, ids }) => {
+          const p = c.paradas[n - 1];
+          const big = ids.length === 1;
+          const stacked = ids.length === 2;
+          return (
+            <section key={n} className="cedula-page cedula-break">
+              <Header />
+              <p className="text-[10.5pt] font-bold">ANEXO FOTOGRÁFICO · Recorrido {c.no}</p>
+              <p className="mb-2 text-[9.5pt]">
+                <b>
+                  ({n}) Sección {p.seccion} · Casilla {p.tipos}
+                </b>{' '}
+                · {p.ubicacion}
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {ids.map((id) => (
+                  <MediaImg
+                    key={id}
+                    values={v}
+                    id={id}
+                    alt={`Foto ${p.seccion} ${p.tipos}`}
+                    className={`${big ? 'col-span-2 h-[200mm]' : stacked ? 'col-span-2 h-[104mm]' : 'h-[104mm]'} w-full border border-slate-300 bg-slate-50 object-contain`}
+                  />
+                ))}
+              </div>
+            </section>
+          );
+        })}
       </div>
     </div>
   );

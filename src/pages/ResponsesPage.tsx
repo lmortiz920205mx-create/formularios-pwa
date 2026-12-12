@@ -195,10 +195,12 @@ export function ResponsesPage() {
                     Reintentar
                   </Button>
                 )}
-                {isCedulaTemplate(s.templateId) && (
+                {isCedulaTemplate(s.templateId) ? (
                   <Button variant="primary" onClick={() => navigate(`/cedula/${s.id}`)}>
                     Cédula PDF
                   </Button>
+                ) : (
+                  <Button onClick={() => navigate(`/imprimir/${s.id}`)}>PDF</Button>
                 )}
                 {s.status !== 'syncing' && <Button onClick={() => navigate(`/edit/${s.id}`)}>Editar</Button>}
                 {admin && s.status !== 'syncing' && (

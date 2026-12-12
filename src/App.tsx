@@ -8,6 +8,7 @@ import { EditResponsePage } from './pages/EditResponsePage.tsx';
 import { ResponsesPage } from './pages/ResponsesPage.tsx';
 import { TemplatesPage } from './pages/TemplatesPage.tsx';
 import { CedulaPrintPage } from './pages/CedulaPrintPage.tsx';
+import { SubmissionPrintPage } from './pages/SubmissionPrintPage.tsx';
 import { navigate, useRoute } from './lib/router.ts';
 import { startSyncTriggers } from './sync/triggers.ts';
 import { useIsAdmin } from './hooks/useIsAdmin.ts';
@@ -66,6 +67,8 @@ function Router() {
       return <Layout section="responses"><ResponsesPage /></Layout>;
     case 'cedula':
       return id ? <CedulaPrintPage key={id} submissionId={id} /> : <TemplatesRoute />;
+    case 'imprimir':
+      return id ? <SubmissionPrintPage key={id} submissionId={id} /> : <TemplatesRoute />;
     case 'edit':
       return id ? <Layout section="responses"><EditResponsePage key={id} submissionId={id} /></Layout> : <TemplatesRoute />;
     default:
