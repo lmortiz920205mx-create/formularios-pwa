@@ -34,7 +34,8 @@ export function syncPending(opts: { manual?: boolean } = {}): Promise<SyncResult
 
 /** Entre contextos (pestañas + Service Worker) el candado evita subir lo mismo dos veces. */
 async function withLock(fn: () => Promise<SyncResult>): Promise<SyncResult> {
-  const locks = (globalThis.navigator as Navigator | undefined)?.locks;
+  // NavigatorLocks existe tanto en la página (Navigator) como en el Service Worker (WorkerNavigator).
+  const locks = (globalThis.navigator as Partial<NavigatorLocks> | undefined)?.locks;
   if (!locks?.request) return fn();
   const result = await locks.request(LOCK_NAME, { ifAvailable: true }, async (lock) => (lock ? fn() : { ...EMPTY, skipped: true }));
   return result as SyncResult;
