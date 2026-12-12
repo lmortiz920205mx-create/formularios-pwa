@@ -165,6 +165,13 @@ export function validateValues(fields: FormField[], values: FormValues): FieldEr
   return errors;
 }
 
+/** Valores iniciales de un formulario nuevo: los `defaultValue` de cada campo. */
+export function defaultValues(fields: FormField[]): FormValues {
+  const out: FormValues = {};
+  for (const f of fields) if (f.type !== 'section' && f.defaultValue !== undefined && f.defaultValue !== '') out[f.id] = f.defaultValue;
+  return out;
+}
+
 /**
  * Adapta un borrador a la definición actual de los campos: si un campo pasó de opción única a
  * selección múltiple (o al revés) conserva lo ya capturado en vez de marcarlo como inválido.

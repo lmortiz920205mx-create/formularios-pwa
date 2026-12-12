@@ -8,7 +8,7 @@ import { CEDULAS, type CedulaRecorrido } from './cedulasData.ts';
  * La cédula final se genera con el formato oficial en `#/cedula/<idRespuesta>` (imprimir / guardar PDF).
  */
 /** Súbela cuando cambien los campos o los datos: la app actualiza las plantillas ya instaladas. */
-export const CEDULAS_VERSION = 1;
+export const CEDULAS_VERSION = 2;
 export const CEDULA_PREFIX = 'cedula-rec-';
 export const cedulaTemplateId = (no: number) => `${CEDULA_PREFIX}${no}`;
 
@@ -49,21 +49,22 @@ export function cedulaFields(c: CedulaRecorrido): FormField[] {
       '1. Datos generales del recorrido',
       `Municipio: ${c.municipio} · Fecha: ${c.fechaTexto} · Técnico: ${c.tecnico} · Ruta: secciones ${c.secciones}.`,
     ),
-    { id: 'hora_salida', type: 'time', label: 'Hora real de salida de la JDE', required: true, help: `Programada: ${c.salida} hrs` },
-    { id: 'hora_conclusion', type: 'time', label: 'Hora real de conclusión', required: true, help: `Regreso estimado: ${c.regreso} hrs` },
+    { id: 'hora_salida', type: 'time', label: 'Hora de salida de la JDE', required: true, defaultValue: c.salida, help: `Programada: ${c.salida} hrs. Cámbiala si salieron a otra hora.` },
+    { id: 'hora_conclusion', type: 'time', label: 'Hora de conclusión', required: true, defaultValue: c.regreso, help: `Regreso estimado: ${c.regreso} hrs. Cámbiala por la hora real al terminar.` },
     { id: 'camioneta', type: 'text', label: 'Camioneta (número económico o placas)', required: true, maxLength: 60 },
     {
       id: 'km_recorridos',
       type: 'number',
-      label: 'Distancia real recorrida (km)',
+      label: 'Distancia recorrida (km)',
       required: false,
+      defaultValue: c.km,
       min: 0,
       max: 2000,
-      help: `Estimada: ${c.km} km ida y vuelta. Puedes calcularla con el odómetro.`,
+      help: `Estimada: ${c.km} km ida y vuelta. Corrígela con el odómetro si fue distinta.`,
     },
 
     section('sec_integrantes', '2. Integrantes del recorrido'),
-    { id: 'tecnico_nombre', type: 'text', label: 'Técnica(o) responsable: nombre completo', required: true, maxLength: 100, help: `Programado: ${c.tecnico}` },
+    { id: 'tecnico_nombre', type: 'text', label: 'Técnica(o) responsable: nombre completo', required: true, maxLength: 100, defaultValue: c.tecnico },
     { id: 'tecnico_asistencia', type: 'select', label: 'Asistencia de la técnica(o)', required: true, options: SI_NO },
     { id: 'vocal_nombre', type: 'text', label: `${c.vocaliaNombre}: nombre completo`, required: false, maxLength: 100 },
     { id: 'vocal_asistencia', type: 'select', label: `Asistencia (${c.vocalia})`, required: false, options: SI_NO },
@@ -96,7 +97,7 @@ export function cedulaFields(c: CedulaRecorrido): FormField[] {
         options: RESULTADO_PARADA,
         help: `${p.domicilio}${p.tipoLugar !== 'Sin horario' ? ` · ${p.tipoLugar} ${p.horario}` : ''}${p.fueraHorario ? ` · Atención: termina ${p.fueraHorario} min después de la salida de la escuela` : ''}`,
       },
-      { id: `parada_${n}_hora`, type: 'time', label: `Hora real de llegada (${p.seccion} ${p.tipos})`, required: false },
+      { id: `parada_${n}_hora`, type: 'time', label: `Hora de llegada (${p.seccion} ${p.tipos})`, required: false, defaultValue: p.llegada, help: 'Programada; cámbiala por la hora real.' },
       { id: `parada_${n}_obs`, type: 'text', label: `Observaciones (${p.seccion} ${p.tipos})`, required: false, maxLength: 200 },
     );
   });

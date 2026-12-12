@@ -14,18 +14,28 @@ interface Props {
   keepReplaced?: boolean;
 }
 
-/** Firma con el dedo/mouse. Al levantar el trazo se guarda como PNG en IndexedDB. */
+/**
+ * Firma con el dedo/mouse, en tantos trazos como haga falta (levantar el dedo no la termina).
+ * Al terminar cada trazo se guarda la firma completa como PNG en IndexedDB, para no perderla si se cierra la app.
+ */
 export function SignaturePad({ id, ownerId, value, onChange, invalid, keepReplaced }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const dirty = useRef(false);
+  /** Archivos creados en esta sesión de firma: los intermedios se borran al guardar el siguiente trazo. */
+  const ownMedia = useRef(new Set<string>());
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  /** true = se muestra el lienzo (firmando); false = se muestra la firma ya guardada. */
+  const [editing, setEditing] = useState(!value);
   const [error, setError] = useState<string | null>(null);
-  const { url } = useMediaUrl(value?.mediaId);
+  const { url } = useMediaUrl(editing ? undefined : value?.mediaId);
 
-  // Ajusta la resolución del canvas a la pantalla (nitidez en pantallas retina).
+  // Ajusta la resolución del canvas a la pantalla (nitidez en pantallas retina). Solo al abrir el lienzo:
+  // cambiar el tamaño del canvas lo borra, por eso no depende del valor.
   useEffect(() => {
     const c = canvasRef.current;
-    if (!c || value) return;
+    if (!c || !editing) return;
     const dpr = window.devicePixelRatio || 1;
     const rect = c.getBoundingClientRect();
     c.width = Math.round(rect.width * dpr);
@@ -37,7 +47,22 @@ export function SignaturePad({ id, ownerId, value, onChange, invalid, keepReplac
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.strokeStyle = '#0f172a';
+  }, [editing]);
+
+  // Si desde fuera se vacía el campo (p. ej. "Llenar otro" o "Descartar"), limpia el lienzo.
+  useEffect(() => {
+    if (value) return;
+    const c = canvasRef.current;
+    c?.getContext('2d')?.clearRect(0, 0, c.width, c.height);
+    dirty.current = false;
+    setEditing(true);
   }, [value]);
+
+  const removeMedia = async (mediaId: string) => {
+    // Al editar una respuesta enviada, el archivo original se conserva hasta guardar o cancelar.
+    if (ownMedia.current.has(mediaId) || !keepReplaced) await mediaRepo.remove(mediaId).catch(() => undefined);
+    ownMedia.current.delete(mediaId);
+  };
 
   const pos = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -72,7 +97,11 @@ export function SignaturePad({ id, ownerId, value, onChange, invalid, keepReplac
     try {
       const blob = await new Promise<Blob | null>((res) => c.toBlob(res, 'image/png'));
       if (!blob) throw new Error('No se pudo generar la imagen de la firma.');
-      onChange({ mediaId: await mediaRepo.save(blob, ownerId) });
+      const previous = valueRef.current;
+      const mediaId = await mediaRepo.save(blob, ownerId);
+      ownMedia.current.add(mediaId);
+      onChange({ mediaId });
+      if (previous && previous.mediaId !== mediaId) await removeMedia(previous.mediaId);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo guardar la firma.');
@@ -80,18 +109,18 @@ export function SignaturePad({ id, ownerId, value, onChange, invalid, keepReplac
   };
 
   const clear = async () => {
+    const c = canvasRef.current;
+    c?.getContext('2d')?.clearRect(0, 0, c.width, c.height);
     dirty.current = false;
-    if (value && !keepReplaced) await mediaRepo.remove(value.mediaId).catch(() => undefined);
+    const current = valueRef.current;
+    if (current) await removeMedia(current.mediaId);
     onChange(null);
+    setEditing(true);
   };
 
   return (
     <div id={id} tabIndex={-1}>
-      {value ? (
-        <div className="rounded-lg border border-slate-300 bg-white p-2">
-          {url ? <img src={url} alt="Firma capturada" className="h-32 w-full object-contain" /> : <p className="py-10 text-center text-sm text-slate-500">Cargando firma…</p>}
-        </div>
-      ) : (
+      {editing ? (
         <canvas
           ref={canvasRef}
           aria-label="Área para firmar"
@@ -101,10 +130,21 @@ export function SignaturePad({ id, ownerId, value, onChange, invalid, keepReplac
           onPointerUp={() => void end()}
           onPointerCancel={() => void end()}
         />
+      ) : (
+        <div className="rounded-lg border border-slate-300 bg-white p-2">
+          {url ? <img src={url} alt="Firma capturada" className="h-32 w-full object-contain" /> : <p className="py-10 text-center text-sm text-slate-500">Cargando firma…</p>}
+        </div>
       )}
-      <div className="mt-2 flex items-center gap-2">
-        <Button onClick={() => void clear()}>{value ? 'Volver a firmar' : 'Borrar'}</Button>
-        {!value && <span className="text-xs text-slate-500">Firma dentro del recuadro</span>}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {editing ? (
+          <>
+            <Button onClick={() => void clear()}>Borrar</Button>
+            {value && <Button onClick={() => setEditing(false)}>Listo</Button>}
+            <span className="text-xs text-slate-500">{value ? 'Firma guardada; puedes seguir trazando.' : 'Firma dentro del recuadro; puedes levantar el dedo.'}</span>
+          </>
+        ) : (
+          <Button onClick={() => void clear()}>Volver a firmar</Button>
+        )}
       </div>
       {error && <p className="mt-1 text-sm text-red-700">{error}</p>}
     </div>

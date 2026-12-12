@@ -29,3 +29,20 @@ test('campo hora: valida HH:MM y exige firma del técnico', () => {
   assert.ok(e['firma_tecnico']);
   assert.equal(validateValues(t.fields, { hora_salida: '06:45' })['hora_salida'], undefined);
 });
+
+test('las cédulas vienen prellenadas con los datos programados', async () => {
+  const { defaultValues } = await import('../src/lib/validation.ts');
+  const c = CEDULAS[0];
+  const t = cedulaTemplates()[0];
+  const v = defaultValues(t.fields);
+  assert.equal(v['hora_salida'], c.salida);
+  assert.equal(v['hora_conclusion'], c.regreso);
+  assert.equal(v['tecnico_nombre'], c.tecnico);
+  assert.equal(v['km_recorridos'], c.km);
+  assert.equal(v['parada_1_hora'], c.paradas[0].llegada);
+  // Lo que no se conoce queda pendiente.
+  for (const k of ['camioneta', 'tecnico_asistencia', 'vocal_nombre', 'parada_1', 'res_accesibilidad', 'firma_tecnico']) assert.equal(v[k], undefined, k);
+  // Los valores predeterminados pasan la validación de su campo.
+  const e = validateValues(t.fields, v);
+  for (const k of Object.keys(v)) assert.equal(e[k], undefined, k);
+});

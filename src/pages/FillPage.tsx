@@ -5,13 +5,14 @@ import { draftsRepo } from '../storage/draftsRepo.ts';
 import { submissionsRepo } from '../storage/submissionsRepo.ts';
 import { syncPending } from '../sync/syncEngine.ts';
 import { requestBackgroundSync } from '../sync/triggers.ts';
-import { coerceValues, qtyKey, validateValues, type FieldErrors } from '../lib/validation.ts';
+import { coerceValues, defaultValues, qtyKey, validateValues, type FieldErrors } from '../lib/validation.ts';
 import { navigate } from '../lib/router.ts';
 import { errorMessage, formatTime } from '../lib/format.ts';
 import { FieldInput } from '../components/fields/FieldInput.tsx';
 import { Button, EmptyState, ErrorBox, Notice, Spinner } from '../components/ui.tsx';
 import { useOnlineStatus } from '../hooks/useOnlineStatus.ts';
-import { isCedulaTemplate } from '../data/cedulas.ts';
+import { cedulaFor, isCedulaTemplate } from '../data/cedulas.ts';
+import { CedulaResumen } from '../components/CedulaResumen.tsx';
 import type { FieldValue, FormValues } from '../types.ts';
 
 export function FillPage({ templateId }: { templateId: string }) {
@@ -52,9 +53,10 @@ export function FillPage({ templateId }: { templateId: string }) {
   }, [templateId]);
 
   // Si la plantilla cambió de tipo un campo (p. ej. opción única → múltiple), adapta lo ya capturado en el borrador.
+  // Los campos que aún no se han tocado toman su valor predeterminado (datos ya conocidos, p. ej. de la programación).
   useEffect(() => {
     if (!template || !ready) return;
-    const coerced = coerceValues(template.fields, valuesRef.current);
+    const coerced = coerceValues(template.fields, { ...defaultValues(template.fields), ...valuesRef.current });
     if (JSON.stringify(coerced) !== JSON.stringify(valuesRef.current)) {
       valuesRef.current = coerced;
       dirty.current = true;
@@ -150,8 +152,8 @@ export function FillPage({ templateId }: { templateId: string }) {
     dirty.current = false;
     await draftsRepo.remove(templateId);
     await db.media.where('ownerId').equals(templateId).delete();
-    valuesRef.current = {};
-    setValues({});
+    valuesRef.current = template ? defaultValues(template.fields) : {};
+    setValues(valuesRef.current);
     setErrors({});
     setSavedAt(null);
   };
@@ -181,8 +183,8 @@ export function FillPage({ templateId }: { templateId: string }) {
             variant={isCedulaTemplate(templateId) ? 'secondary' : 'primary'}
             onClick={() => {
               submitted.current = false;
-              valuesRef.current = {};
-              setValues({});
+              valuesRef.current = template ? defaultValues(template.fields) : {};
+              setValues(valuesRef.current);
               setSavedAt(null);
               setDone(false);
             }}
@@ -212,6 +214,8 @@ export function FillPage({ templateId }: { templateId: string }) {
           {savedAt ? `Borrador guardado a las ${formatTime(savedAt)}` : 'Los cambios se guardan solos en este dispositivo.'}
         </p>
       </div>
+
+      {cedulaFor(templateId) && <CedulaResumen c={cedulaFor(templateId)!} />}
 
       {Object.keys(errors).length > 0 && <ErrorBox>Revisa los campos marcados antes de enviar.</ErrorBox>}
       {error && <ErrorBox>{error}</ErrorBox>}
