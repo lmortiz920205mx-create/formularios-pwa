@@ -92,6 +92,8 @@ export function isEmpty(v: unknown): boolean {
   return false;
 }
 
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
 function validDate(s: string): boolean {
   if (!DATE_RE.test(s)) return false;
   const d = new Date(`${s}T00:00:00Z`);
@@ -131,6 +133,9 @@ export function validateValues(fields: FormField[], values: FormValues): FieldEr
       }
       case 'date':
         if (typeof v !== 'string' || !validDate(v)) errors[f.id] = 'Fecha no válida.';
+        break;
+      case 'time':
+        if (typeof v !== 'string' || !TIME_RE.test(v)) errors[f.id] = 'Hora no válida.';
         break;
       case 'select':
       case 'checkbox': {

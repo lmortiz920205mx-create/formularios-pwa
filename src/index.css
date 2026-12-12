@@ -15,6 +15,49 @@
   }
 }
 
+/* Cédula de recorrido: hoja carta en pantalla e impresión */
+.cedula {
+  width: 216mm;
+  max-width: 100%;
+}
+.cedula-page {
+  padding: 12mm 14mm;
+}
+@media screen {
+  .cedula-page {
+    margin-bottom: 8px;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
+  }
+}
+@media print {
+  @page {
+    size: letter;
+    margin: 10mm;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .cedula {
+    width: auto;
+  }
+  .cedula-page {
+    padding: 0;
+  }
+  .cedula-break {
+    break-before: page;
+  }
+  thead {
+    display: table-header-group;
+  }
+  tr {
+    break-inside: avoid;
+  }
+  img {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
 html {
   -webkit-tap-highlight-color: transparent;
 }

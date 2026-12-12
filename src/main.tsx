@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { db } from './storage/db.ts';
 import { ANEXO2_VERSION } from './data/anexo2.ts';
+import { CEDULAS_VERSION } from './data/cedulas.ts';
 import { templatesRepo } from './storage/templatesRepo.ts';
 import { errorMessage } from './lib/format.ts';
 import './index.css';
@@ -39,6 +40,17 @@ async function boot() {
     }
   } catch {
     /* no es crítico: queda el botón "Cargar Anexo 2" */
+  }
+
+  // Cédulas de recorrido: se instalan o actualizan cuando cambia su versión.
+  try {
+    const v = localStorage.getItem('cedulas-version');
+    if (v !== String(CEDULAS_VERSION)) {
+      await templatesRepo.installCedulas({ upgrade: v !== null });
+      localStorage.setItem('cedulas-version', String(CEDULAS_VERSION));
+    }
+  } catch {
+    /* no es crítico: queda el botón "Cargar cédulas de recorrido" */
   }
 
   // Pide almacenamiento persistente para que el navegador no borre los datos por falta de espacio.

@@ -3,13 +3,20 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../storage/db.ts';
 import { templatesRepo } from '../storage/templatesRepo.ts';
 import { ANEXO2_ID } from '../data/anexo2.ts';
+import { CEDULAS } from '../data/cedulasData.ts';
+import { CEDULA_PREFIX, cedulaTemplateId, isCedulaTemplate } from '../data/cedulas.ts';
 import { navigate } from '../lib/router.ts';
 import { errorMessage, formatDateTime } from '../lib/format.ts';
 import { Button, EmptyState, ErrorBox, Spinner } from '../components/ui.tsx';
 import { useIsAdmin } from '../hooks/useIsAdmin.ts';
 
 export function TemplatesPage() {
-  const templates = useLiveQuery(() => db.templates.orderBy('updatedAt').reverse().toArray(), []);
+  // Primero los formularios generales (más recientes arriba); después las cédulas en orden de recorrido.
+  const templates = useLiveQuery(async () => {
+    const all = await db.templates.orderBy('updatedAt').reverse().toArray();
+    const recNo = (id: string) => Number(id.slice(CEDULA_PREFIX.length));
+    return [...all.filter((t) => !isCedulaTemplate(t.id)), ...all.filter((t) => isCedulaTemplate(t.id)).sort((a, b) => recNo(a.id) - recNo(b.id))];
+  }, []);
   const draftIds = useLiveQuery(() => db.drafts.toCollection().primaryKeys(), [], [] as string[]);
   const [error, setError] = useState<string | null>(null);
   const admin = useIsAdmin();
@@ -44,6 +51,12 @@ export function TemplatesPage() {
         </Button>
       )}
 
+      {admin && templates.length > 0 && CEDULAS.some((c) => !templates.some((t) => t.id === cedulaTemplateId(c.no))) && (
+        <Button variant="ghost" onClick={() => void run(() => templatesRepo.installCedulas())}>
+          Cargar cédulas de recorrido que faltan
+        </Button>
+      )}
+
       {templates.length === 0 ? (
         <EmptyState
           title="Aún no hay formularios"
@@ -59,6 +72,7 @@ export function TemplatesPage() {
                   Crear plantilla
                 </Button>
                 <Button onClick={() => void run(() => templatesRepo.installAnexo2())}>Cargar Anexo 2</Button>
+                <Button onClick={() => void run(() => templatesRepo.installCedulas())}>Cargar cédulas de recorrido</Button>
                 <Button onClick={() => void run(() => templatesRepo.seedExample())}>Cargar ejemplo</Button>
               </>
             )

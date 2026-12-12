@@ -20,6 +20,7 @@ const TYPE_LABELS: Record<FieldType, string> = {
   select: 'Selección única',
   checkbox: 'Casillas (múltiple)',
   date: 'Fecha',
+  time: 'Hora',
   signature: 'Firma',
   photo: 'Foto',
   section: 'Sección (título)',

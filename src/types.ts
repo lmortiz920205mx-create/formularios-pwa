@@ -7,6 +7,8 @@ export type FieldType =
   | 'select'
   | 'checkbox'
   | 'date'
+  /** Hora del día (HH:MM). */
+  | 'time'
   | 'signature'
   | 'photo'
   /** Solo un título para separar bloques; no recibe respuesta. */

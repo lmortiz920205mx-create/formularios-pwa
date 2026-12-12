@@ -11,6 +11,7 @@ import { errorMessage, formatTime } from '../lib/format.ts';
 import { FieldInput } from '../components/fields/FieldInput.tsx';
 import { Button, EmptyState, ErrorBox, Notice, Spinner } from '../components/ui.tsx';
 import { useOnlineStatus } from '../hooks/useOnlineStatus.ts';
+import { isCedulaTemplate } from '../data/cedulas.ts';
 import type { FieldValue, FormValues } from '../types.ts';
 
 export function FillPage({ templateId }: { templateId: string }) {
@@ -25,6 +26,7 @@ export function FillPage({ templateId }: { templateId: string }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [savedId, setSavedId] = useState<string | null>(null);
 
   const valuesRef = useRef<FormValues>({});
   const dirty = useRef(false);
@@ -124,12 +126,13 @@ export function FillPage({ templateId }: { templateId: string }) {
     try {
       // Tiempo límite: si IndexedDB se bloquea (p. ej. otra pestaña con una versión vieja abierta)
       // se avisa en vez de quedarse en "Guardando…" para siempre.
-      await Promise.race([
+      const saved = await Promise.race([
         submissionsRepo.create(template, valuesRef.current), // cola local, sin red
         new Promise<never>((_, reject) =>
           setTimeout(() => reject(new Error('Tiempo agotado al guardar. Cierra otras pestañas o ventanas de la app y vuelve a intentar.')), 15_000),
         ),
       ]);
+      setSavedId(saved.id);
       setDone(true);
       void requestBackgroundSync(); // por si se cierra la app antes de tener red
       if (navigator.onLine) void syncPending(); // con red: sube enseguida, sin bloquear la UI
@@ -169,8 +172,13 @@ export function FillPage({ templateId }: { templateId: string }) {
           </p>
         </Notice>
         <div className="flex flex-wrap gap-2">
+          {savedId && isCedulaTemplate(templateId) && (
+            <Button variant="primary" onClick={() => navigate(`/cedula/${savedId}`)}>
+              Ver cédula / PDF
+            </Button>
+          )}
           <Button
-            variant="primary"
+            variant={isCedulaTemplate(templateId) ? 'secondary' : 'primary'}
             onClick={() => {
               submitted.current = false;
               valuesRef.current = {};

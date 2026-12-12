@@ -8,6 +8,7 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus.ts';
 import { useSyncCounts } from '../hooks/useSyncCounts.ts';
 import { useMediaUrl } from '../hooks/useMediaUrl.ts';
 import { ANEXO2_ID } from '../data/anexo2.ts';
+import { isCedulaTemplate } from '../data/cedulas.ts';
 import { anexo2CsvFilename, buildAnexo2Csv } from '../lib/anexo2Csv.ts';
 import { downloadText } from '../lib/download.ts';
 import { errorMessage, formatDateTime } from '../lib/format.ts';
@@ -192,6 +193,11 @@ export function ResponsesPage() {
                 {s.status === 'error' && (
                   <Button variant="primary" disabled={busy || !online} onClick={() => void sync(s.id)}>
                     Reintentar
+                  </Button>
+                )}
+                {isCedulaTemplate(s.templateId) && (
+                  <Button variant="primary" onClick={() => navigate(`/cedula/${s.id}`)}>
+                    Cédula PDF
                   </Button>
                 )}
                 {s.status !== 'syncing' && <Button onClick={() => navigate(`/edit/${s.id}`)}>Editar</Button>}

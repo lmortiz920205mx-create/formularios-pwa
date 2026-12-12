@@ -1,6 +1,7 @@
 import { db } from './db.ts';
 import { uid } from '../lib/id.ts';
 import { ANEXO2_DESCRIPTION, ANEXO2_ID, ANEXO2_NAME, anexo2Fields } from '../data/anexo2.ts';
+import { cedulaTemplates } from '../data/cedulas.ts';
 import type { FormField, FormTemplate } from '../types.ts';
 
 export interface TemplateInput {
@@ -51,6 +52,21 @@ export const templatesRepo = {
     const existing = await db.templates.get(ANEXO2_ID);
     if (!existing) return; // si la borraron a propósito, no reaparece sola
     await templatesRepo.save({ id: ANEXO2_ID, name: existing.name, description: existing.description, fields: anexo2Fields });
+  },
+
+  /**
+   * Instala las cédulas de recorrido que falten. Con `upgrade` también actualiza las ya instaladas
+   * (nueva versión de la app); las respuestas enviadas conservan su propia copia de los campos.
+   */
+  async installCedulas({ upgrade = false } = {}): Promise<number> {
+    let n = 0;
+    for (const t of cedulaTemplates()) {
+      const existing = await db.templates.get(t.id);
+      if (existing && !upgrade) continue;
+      await templatesRepo.save(t);
+      n++;
+    }
+    return n;
   },
 
   async seedExample(): Promise<FormTemplate> {

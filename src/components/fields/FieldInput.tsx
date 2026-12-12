@@ -111,6 +111,9 @@ export function FieldInput({ field, value, error, ownerId, onChange, qty, onQtyC
     case 'date':
       control = <input {...common} className={cls} type="date" value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value)} />;
       break;
+    case 'time':
+      control = <input {...common} className={cls} type="time" value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value)} />;
+      break;
     case 'select': {
       const pickOption = (o: string) => {
         onChange(o);
