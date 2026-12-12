@@ -175,12 +175,13 @@ export function FieldInput({ field, value, error, ownerId, onChange, qty, onQtyC
       control = <SignaturePad id={id} ownerId={ownerId} value={isMediaRef(value) ? value : null} onChange={onChange} invalid={invalid} keepReplaced={keepReplacedMedia} />;
       break;
     case 'photo':
-      control = <PhotoInput id={id} ownerId={ownerId} value={isMediaRef(value) ? value : null} onChange={onChange} invalid={invalid} keepReplaced={keepReplacedMedia} />;
+      control = <PhotoInput id={id} ownerId={ownerId} value={isMediaRef(value) ? value : null} onChange={onChange} invalid={invalid} keepReplaced={keepReplacedMedia} compact={field.compact} />;
       break;
   }
 
+  const compactPhoto = field.type === 'photo' && field.compact;
   return (
-    <div className="space-y-1">
+    <div className={compactPhoto ? 'mr-[2%] inline-block w-[48%] space-y-1 align-top' : 'space-y-1'}>
       <label id={`${id}-label`} htmlFor={id} className="block text-sm font-medium text-slate-800">
         {field.label}
         {field.required && <span className="ml-1 text-red-600" aria-hidden="true">*</span>}

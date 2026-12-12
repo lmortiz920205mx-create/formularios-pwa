@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { ReactNode } from 'react';
 import { db } from '../storage/db.ts';
-import { cedulaFor, OTROS_INTEGRANTES, RESULTADOS } from '../data/cedulas.ts';
+import { cedulaFor, FOTOS_POR_PARADA, fotoParadaId, OTROS_INTEGRANTES, RESULTADOS } from '../data/cedulas.ts';
 import { useMediaUrl } from '../hooks/useMediaUrl.ts';
 import { isMediaRef } from '../lib/validation.ts';
 import { navigate } from '../lib/router.ts';
@@ -61,6 +61,14 @@ export function CedulaPrintPage({ submissionId }: { submissionId: string }) {
   ];
   for (let i = 1; i <= OTROS_INTEGRANTES; i++)
     integrantes.push({ nombre: s(`otro${i}_nombre`), cargo: s(`otro${i}_cargo`), asistencia: s(`otro${i}_asistencia`) });
+
+  const fotosPorParada = c.paradas
+    .map((_, i) => {
+      const n = i + 1;
+      const ids = Array.from({ length: FOTOS_POR_PARADA }, (_, k) => fotoParadaId(n, k + 1)).filter((id) => isMediaRef(v[id]));
+      return { n, ids };
+    })
+    .filter((x) => x.ids.length > 0);
 
   const firmas = [
     { id: 'firma_tecnico', nombre: integrantes[0].nombre, cargo: 'Técnica(o) responsable' },
@@ -157,6 +165,10 @@ export function CedulaPrintPage({ submissionId }: { submissionId: string }) {
                       <b>{s(`parada_${n}`)}</b>
                       {s(`parada_${n}_hora`) && <> · {s(`parada_${n}_hora`)}</>}
                       {s(`parada_${n}_obs`) && <div>{s(`parada_${n}_obs`)}</div>}
+                      {(() => {
+                        const k = fotosPorParada.find((x) => x.n === n)?.ids.length ?? 0;
+                        return k > 0 ? <div className="text-[7pt] text-slate-600">{k} foto{k === 1 ? '' : 's'} en anexo</div> : null;
+                      })()}
                     </Td>
                   </tr>
                 );
@@ -231,6 +243,29 @@ export function CedulaPrintPage({ submissionId }: { submissionId: string }) {
             {sub.editedAt ? ` · editada ${formatDateTime(sub.editedAt)}` : ''} · ID {sub.id.slice(0, 8)}
           </p>
         </section>
+
+        {/* ---------- Anexo fotográfico (solo si hay fotos) ---------- */}
+        {fotosPorParada.length > 0 && (
+          <section className="cedula-page cedula-break">
+            <Header />
+            <H>ANEXO FOTOGRÁFICO · Recorrido {c.no}</H>
+            {fotosPorParada.map(({ n, ids }) => {
+              const p = c.paradas[n - 1];
+              return (
+                <div key={n} className="mb-3 break-inside-avoid">
+                  <p className="mb-1 font-bold">
+                    ({n}) Sección {p.seccion} · {p.tipos} · {p.ubicacion}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {ids.map((id) => (
+                      <MediaImg key={id} values={v} id={id} alt={`Foto ${p.seccion} ${p.tipos}`} className="h-[62mm] w-full border border-slate-300 object-cover" />
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        )}
       </div>
     </div>
   );

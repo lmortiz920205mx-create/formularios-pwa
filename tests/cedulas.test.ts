@@ -46,3 +46,19 @@ test('las cédulas vienen prellenadas con los datos programados', async () => {
   const e = validateValues(t.fields, v);
   for (const k of Object.keys(v)) assert.equal(e[k], undefined, k);
 });
+
+test('cada parada tiene 4 fotos opcionales en vista reducida', async () => {
+  const { FOTOS_POR_PARADA, fotoParadaId } = await import('../src/data/cedulas.ts');
+  assert.equal(FOTOS_POR_PARADA, 4);
+  const c = CEDULAS[0];
+  const t = cedulaTemplates()[0];
+  for (let n = 1; n <= c.paradas.length; n++)
+    for (let k = 1; k <= 4; k++) {
+      const f = t.fields.find((x) => x.id === fotoParadaId(n, k));
+      assert.ok(f, `parada ${n} foto ${k}`);
+      assert.equal(f.type, 'photo');
+      assert.equal(f.required, false);
+      assert.equal(f.compact, true);
+    }
+  assert.equal(t.fields.find((x) => x.id === fotoParadaId(c.paradas.length + 1, 1)), undefined);
+});

@@ -8,7 +8,7 @@ import { CEDULAS, type CedulaRecorrido } from './cedulasData.ts';
  * La cédula final se genera con el formato oficial en `#/cedula/<idRespuesta>` (imprimir / guardar PDF).
  */
 /** Súbela cuando cambien los campos o los datos: la app actualiza las plantillas ya instaladas. */
-export const CEDULAS_VERSION = 2;
+export const CEDULAS_VERSION = 3;
 export const CEDULA_PREFIX = 'cedula-rec-';
 export const cedulaTemplateId = (no: number) => `${CEDULA_PREFIX}${no}`;
 
@@ -27,6 +27,9 @@ export const RESULTADOS: { id: string; label: string }[] = [
 
 export const RESULTADO_PARADA = ['Verificada', 'No verificada', 'Reprogramar'];
 export const OTROS_INTEGRANTES = 2;
+/** Fotos de evidencia por cada domicilio (parada) visitado. */
+export const FOTOS_POR_PARADA = 4;
+export const fotoParadaId = (n: number, k: number) => `parada_${n}_foto${k}`;
 
 const SI_NO = ['Sí', 'No'];
 const section = (id: string, label: string, help?: string): FormField => ({ id, type: 'section', label, required: false, help });
@@ -100,6 +103,8 @@ export function cedulaFields(c: CedulaRecorrido): FormField[] {
       { id: `parada_${n}_hora`, type: 'time', label: `Hora de llegada (${p.seccion} ${p.tipos})`, required: false, defaultValue: p.llegada, help: 'Programada; cámbiala por la hora real.' },
       { id: `parada_${n}_obs`, type: 'text', label: `Observaciones (${p.seccion} ${p.tipos})`, required: false, maxLength: 200 },
     );
+    for (let k = 1; k <= FOTOS_POR_PARADA; k++)
+      fields.push({ id: fotoParadaId(n, k), type: 'photo', label: `Foto ${k} · ${p.seccion} ${p.tipos}`, required: false, compact: true });
   });
 
   fields.push(

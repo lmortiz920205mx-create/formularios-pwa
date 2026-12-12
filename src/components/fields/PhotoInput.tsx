@@ -28,9 +28,11 @@ interface Props {
   invalid?: boolean;
   /** Editando una respuesta: no borra el archivo anterior al cambiarlo/quitarlo (se limpia al guardar o cancelar). */
   keepReplaced?: boolean;
+  /** Vista reducida (miniatura y botones cortos) para series de fotos. */
+  compact?: boolean;
 }
 
-export function PhotoInput({ id, ownerId, value, onChange, invalid, keepReplaced }: Props) {
+export function PhotoInput({ id, ownerId, value, onChange, invalid, keepReplaced, compact }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,12 +73,12 @@ export function PhotoInput({ id, ownerId, value, onChange, invalid, keepReplaced
       />
       {value && (
         <div className="mb-2 overflow-hidden rounded-lg border border-slate-300 bg-white">
-          {url ? <img src={url} alt="Foto adjunta" className="max-h-64 w-full object-contain" /> : <p className="p-6 text-center text-sm text-slate-500">{missing ? 'La foto ya no está disponible.' : 'Cargando…'}</p>}
+          {url ? <img src={url} alt="Foto adjunta" className={`${compact ? "h-28 object-cover" : "max-h-64 object-contain"} w-full`} /> : <p className="p-6 text-center text-sm text-slate-500">{missing ? 'La foto ya no está disponible.' : 'Cargando…'}</p>}
         </div>
       )}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button onClick={() => inputRef.current?.click()} disabled={busy} className={invalid ? 'border-red-500' : ''}>
-          {busy ? 'Procesando…' : value ? 'Cambiar foto' : 'Tomar o elegir foto'}
+          {busy ? 'Procesando…' : value ? (compact ? 'Cambiar' : 'Cambiar foto') : compact ? '📷 Foto' : 'Tomar o elegir foto'}
         </Button>
         {value && <Button variant="ghost" onClick={() => void remove()}>Quitar</Button>}
       </div>

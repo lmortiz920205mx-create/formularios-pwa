@@ -43,6 +43,8 @@ export interface FormField {
   step?: number;
   /** quantity / optionQuantity: medidas disponibles (kg, litros, piezas…). Vacío = cantidad sin unidad. */
   units?: string[];
+  /** photo: vista reducida, dos fotos por renglón (para series de fotos). */
+  compact?: boolean;
   /** Valor con el que inicia el campo en un formulario nuevo (texto, número u hora). Se puede cambiar al llenar. */
   defaultValue?: string | number;
 }
