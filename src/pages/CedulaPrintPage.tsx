@@ -200,13 +200,17 @@ export function CedulaPrintPage({ submissionId }: { submissionId: string }) {
           {/* Las secciones 4 a 6 siguen a continuación (sin hoja nueva forzada) para no dejar espacios en blanco. */}
           <div className="break-inside-avoid">
             <H>4. CROQUIS O IMAGEN DE RUTA</H>
-            {c.enBlanco ? (
-              <MediaImg values={v} id={CROQUIS_ID} alt="Croquis del recorrido" className="mx-auto max-h-[70mm] max-w-full border border-slate-300 object-contain" />
+            {c.enBlanco || isMediaRef(v.foto_ruta) ? (
+              <MediaImg
+                values={v}
+                id={c.enBlanco ? CROQUIS_ID : 'foto_ruta'}
+                alt="Croquis del recorrido"
+                className="mx-auto max-h-[70mm] max-w-full border border-slate-300 object-contain"
+              />
             ) : (
               <img src={`${BASE}cedulas/croquis-${c.no}.jpg`} alt={`Croquis del recorrido ${c.no}`} className="mx-auto max-h-[70mm] border border-slate-300" />
             )}
           </div>
-          <MediaImg values={v} id="foto_ruta" alt="Captura adicional de la ruta" className="mx-auto mt-2 max-h-[50mm] border border-slate-300" />
           <p className="mt-2">
             {!c.enBlanco && (
               <>

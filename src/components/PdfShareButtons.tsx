@@ -9,7 +9,7 @@ import type { Submission } from '../types.ts';
  * Genera el PDF en el teléfono (sin internet) y lo comparte con el menú del sistema (WhatsApp, correo, Drive…)
  * o lo descarga. Si el navegador pide un segundo toque para compartir (el PDF tardó), se avisa.
  */
-export function PdfShareButtons({ sub, anexo2Tabla = false }: { sub: Submission; anexo2Tabla?: boolean }) {
+export function PdfShareButtons({ sub, anexo2Tabla = false, autorizacion = false }: { sub: Submission; anexo2Tabla?: boolean; autorizacion?: boolean }) {
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -19,13 +19,13 @@ export function PdfShareButtons({ sub, anexo2Tabla = false }: { sub: Submission;
   useEffect(() => {
     setFile(null);
     setMsg(null);
-  }, [sub.id, sub.updatedAt, anexo2Tabla]);
+  }, [sub.id, sub.updatedAt, anexo2Tabla, autorizacion]);
 
   const canShareFiles = typeof navigator.canShare === 'function' && navigator.canShare({ files: [new File([''], 'x.pdf', { type: 'application/pdf' })] });
 
   const prepare = async (): Promise<File> => {
     if (file) return file;
-    const pdf = await submissionPdf(sub, { anexo2Tabla });
+    const pdf = await submissionPdf(sub, { anexo2Tabla, autorizacion });
     const f = new File([pdf.blob], pdf.filename, { type: 'application/pdf' });
     setFile(f);
     return f;

@@ -14,6 +14,7 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus.ts';
 import { CEDULA_BLANCO_ID, cedulaFor, isCedulaTemplate } from '../data/cedulas.ts';
 import { getTecnico } from '../lib/tecnico.ts';
 import { CedulaResumen } from '../components/CedulaResumen.tsx';
+import { CedulaAutorizacion } from '../components/CedulaAutorizacion.tsx';
 import type { FieldValue, FormField, FormValues } from '../types.ts';
 
 /** Valores predeterminados; en la cédula en blanco también el nombre de la técnica(o) de este teléfono. */
@@ -229,6 +230,7 @@ export function FillPage({ templateId }: { templateId: string }) {
       </div>
 
       {cedulaFor(templateId) && <CedulaResumen c={cedulaFor(templateId)!} />}
+      {isCedulaTemplate(templateId) && <CedulaAutorizacion template={template} values={values} />}
 
       {Object.keys(errors).length > 0 && <ErrorBox>Revisa los campos marcados antes de enviar.</ErrorBox>}
       {error && <ErrorBox>{error}</ErrorBox>}

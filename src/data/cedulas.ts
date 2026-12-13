@@ -8,7 +8,7 @@ import { CEDULAS, type CedulaParada, type CedulaRecorrido } from './cedulasData.
  * La cédula final se genera con el formato oficial en `#/cedula/<idRespuesta>` (imprimir / guardar PDF).
  */
 /** Súbela cuando cambien los campos o los datos: la app actualiza las plantillas ya instaladas. */
-export const CEDULAS_VERSION = 7;
+export const CEDULAS_VERSION = 8;
 export const CEDULA_PREFIX = 'cedula-rec-';
 export const cedulaTemplateId = (no: number) => `${CEDULA_PREFIX}${no}`;
 
@@ -215,8 +215,16 @@ export function cedulaFields(c: CedulaRecorrido): FormField[] {
   });
 
   fields.push(
-    section('sec_croquis', '4. Croquis o imagen de ruta', 'El croquis de la ruta programada se agrega solo a la cédula PDF.'),
-    { id: 'foto_ruta', type: 'photo', label: 'Foto o captura adicional de la ruta (opcional)', required: false },
+    section('sec_croquis', '4. Croquis o imagen de ruta'),
+    {
+      id: 'foto_ruta',
+      type: 'photo',
+      label: 'Croquis del recorrido',
+      required: false,
+      maxSide: 2400,
+      placeholderImage: `cedulas/croquis-${c.no}.jpg`,
+      help: 'Se muestra el croquis programado. Solo si cambió la ruta, carga otra imagen: reemplaza al programado (no se agregan dos).',
+    },
     section('sec_resultados', '5. Resultados'),
   );
   for (const r of RESULTADOS) {

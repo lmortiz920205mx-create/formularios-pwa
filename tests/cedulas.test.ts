@@ -128,3 +128,11 @@ test('cédula programada: domicilio editable (para agregar manzanas) y usado en 
   assert.equal(v.paradas[1].domicilio, c.paradas[1].domicilio);
   assert.equal(cedulaDeRespuesta(cedulaTemplateId(c.no), {})!.paradas[0].domicilio, c.paradas[0].domicilio);
 });
+
+test('cédula programada: el croquis programado se muestra en el formulario y una imagen nueva lo reemplaza', () => {
+  const c = CEDULAS[0];
+  const f = cedulaTemplates()[0].fields.find((x) => x.id === 'foto_ruta')!;
+  assert.equal(f.type, 'photo');
+  assert.equal(f.placeholderImage, `cedulas/croquis-${c.no}.jpg`);
+  assert.ok((f.maxSide ?? 0) > 1280);
+});

@@ -38,9 +38,11 @@ interface Props {
   compact?: boolean;
   /** Lado mayor máximo al guardar (px). */
   maxSide?: number;
+  /** Imagen mostrada mientras no hay foto (p. ej. croquis programado); la foto cargada la reemplaza. */
+  placeholderUrl?: string;
 }
 
-export function PhotoInput({ id, ownerId, value, onChange, invalid, keepReplaced, compact, maxSide }: Props) {
+export function PhotoInput({ id, ownerId, value, onChange, invalid, keepReplaced, compact, maxSide, placeholderUrl }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -86,6 +88,12 @@ export function PhotoInput({ id, ownerId, value, onChange, invalid, keepReplaced
       />
       {/* Sin "capture": el teléfono abre la galería / archivos en lugar de la cámara. */}
       <input ref={galleryRef} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => void pick(e.target.files?.[0])} />
+      {!value && placeholderUrl && (
+        <figure className="mb-2 overflow-hidden rounded-lg border border-slate-300 bg-white">
+          <img src={placeholderUrl} alt="Imagen programada" className="max-h-72 w-full object-contain" />
+          <figcaption className="border-t border-slate-200 px-2 py-1 text-xs text-slate-500">Programado · ya va en la cédula. Si cargas otra imagen, la reemplaza.</figcaption>
+        </figure>
+      )}
       {value && (
         <div className="mb-2 overflow-hidden rounded-lg border border-slate-300 bg-white">
           {url ? <img src={url} alt="Foto adjunta" className={`${compact ? "h-28 object-cover" : "max-h-64 object-contain"} w-full`} /> : <p className="p-6 text-center text-sm text-slate-500">{missing ? 'La foto ya no está disponible.' : 'Cargando…'}</p>}
@@ -129,11 +137,11 @@ export function PhotoInput({ id, ownerId, value, onChange, invalid, keepReplaced
             disabled={busy}
             className={`${compact ? 'flex-1 !px-1.5 text-xs' : ''} ${invalid ? 'border-red-500' : ''}`}
           >
-            {busy ? 'Procesando…' : value ? (compact ? '📷 Cambiar' : '📷 Cambiar foto') : compact ? '📷 Foto' : '📷 Agregar foto'}
+            {busy ? 'Procesando…' : value ? (compact ? '📷 Cambiar' : '📷 Cambiar foto') : placeholderUrl ? '📷 Reemplazar imagen' : compact ? '📷 Foto' : '📷 Agregar foto'}
           </Button>
           {value && !busy && (
             <Button variant="ghost" className={compact ? '!px-1.5 text-xs' : ''} onClick={() => void remove()}>
-              Quitar
+              {placeholderUrl ? 'Usar la programada' : 'Quitar'}
             </Button>
           )}
         </div>

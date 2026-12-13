@@ -175,7 +175,7 @@ export function FieldInput({ field, value, error, ownerId, onChange, qty, onQtyC
       control = <SignaturePad id={id} ownerId={ownerId} value={isMediaRef(value) ? value : null} onChange={onChange} invalid={invalid} keepReplaced={keepReplacedMedia} />;
       break;
     case 'photo':
-      control = <PhotoInput id={id} ownerId={ownerId} value={isMediaRef(value) ? value : null} onChange={onChange} invalid={invalid} keepReplaced={keepReplacedMedia} compact={field.compact} maxSide={field.maxSide} />;
+      control = <PhotoInput id={id} ownerId={ownerId} value={isMediaRef(value) ? value : null} onChange={onChange} invalid={invalid} keepReplaced={keepReplacedMedia} compact={field.compact} maxSide={field.maxSide} placeholderUrl={field.placeholderImage ? `${import.meta.env.BASE_URL}${field.placeholderImage}` : undefined} />;
       break;
   }
 

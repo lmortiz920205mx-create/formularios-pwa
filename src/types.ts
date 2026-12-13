@@ -53,6 +53,8 @@ export interface FormField {
   showIfValue?: string;
   /** Fotos: lado mayor máximo en px al guardar (predeterminado 1280). Más alto para croquis o mapas. */
   maxSide?: number;
+  /** Fotos: imagen que se muestra mientras no se carga otra (ruta dentro de la app, p. ej. el croquis programado). */
+  placeholderImage?: string;
 }
 
 export interface FormTemplate {
