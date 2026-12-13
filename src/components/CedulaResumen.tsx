@@ -6,7 +6,7 @@ export function CedulaResumen({ c }: { c: CedulaRecorrido }) {
     ['No. de recorrido', String(c.no)],
     ['Municipio', c.municipio],
     ['Fecha', c.fechaTexto],
-    ['Técnica(o) responsable', c.tecnico],
+    ['Técnico en Organización Electoral (TOE)', c.tecnico],
     ['Integrantes programados', `${c.vocaliaNombre} · Consejería Electoral (${c.consejeria})`],
     ['Salida / regreso programados', `${c.salida} / ${c.regreso} hrs`],
     ['Distancia estimada', `${c.km} km ida y vuelta`],

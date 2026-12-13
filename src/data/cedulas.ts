@@ -8,7 +8,7 @@ import { CEDULAS, type CedulaParada, type CedulaRecorrido } from './cedulasData.
  * La cédula final se genera con el formato oficial en `#/cedula/<idRespuesta>` (imprimir / guardar PDF).
  */
 /** Súbela cuando cambien los campos o los datos: la app actualiza las plantillas ya instaladas. */
-export const CEDULAS_VERSION = 4;
+export const CEDULAS_VERSION = 6;
 export const CEDULA_PREFIX = 'cedula-rec-';
 export const cedulaTemplateId = (no: number) => `${CEDULA_PREFIX}${no}`;
 
@@ -21,6 +21,8 @@ export const cedulaFor = (templateId: string): CedulaRecorrido | undefined =>
 export const CEDULA_BLANCO_ID = `${CEDULA_PREFIX}blanco`;
 /** Paradas posibles en la cédula en blanco (cada una aparece al llenar la sección de la anterior). */
 export const PARADAS_BLANCO = 15;
+/** Imagen del croquis que se carga en la cédula en blanco (las programadas traen el suyo). */
+export const CROQUIS_ID = 'croquis_ruta';
 export const VOCALIAS = [
   'Vocal de Organización Electoral (VOE)',
   'Vocal de Capacitación Electoral y Educación Cívica (VCYEC)',
@@ -105,6 +107,20 @@ export const FOTOS_POR_PARADA = 4;
 export const fotoParadaId = (n: number, k: number) => `parada_${n}_foto${k}`;
 
 const SI_NO = ['Sí', 'No'];
+
+/** Id de la firma de cada acompañante adicional. */
+export const firmaOtroId = (i: number) => `firma_otro${i}`;
+/** Firma obligatoria de quien asistió: aparece al marcar su asistencia como "Sí". */
+const siAsistio = (asistencia: string) => ({ showIf: asistencia, showIfValue: 'Sí' });
+/** Una firma por cada acompañante adicional que asistió. */
+const firmasOtros = (): FormField[] =>
+  Array.from({ length: OTROS_INTEGRANTES }, (_, k) => ({
+    id: firmaOtroId(k + 1),
+    type: 'signature' as const,
+    label: `Firma del otro integrante ${k + 1}`,
+    required: true,
+    ...siAsistio(`otro${k + 1}_asistencia`),
+  }));
 const section = (id: string, label: string, help?: string): FormField => ({ id, type: 'section', label, required: false, help });
 
 export const cedulaName = (c: CedulaRecorrido) =>
@@ -140,18 +156,18 @@ export function cedulaFields(c: CedulaRecorrido): FormField[] {
     },
 
     section('sec_integrantes', '2. Integrantes del recorrido'),
-    { id: 'tecnico_nombre', type: 'text', label: 'Técnica(o) responsable: nombre completo', required: true, maxLength: 100, defaultValue: c.tecnico },
-    { id: 'tecnico_asistencia', type: 'select', label: 'Asistencia de la técnica(o)', required: true, options: SI_NO },
+    { id: 'tecnico_nombre', type: 'text', label: 'Técnico en Organización Electoral (TOE): nombre completo', required: true, maxLength: 100, defaultValue: c.tecnico },
+    { id: 'tecnico_asistencia', type: 'select', label: 'Asistencia del TOE', required: true, options: SI_NO },
     { id: 'vocal_nombre', type: 'text', label: `${c.vocaliaNombre}: nombre completo`, required: false, maxLength: 100 },
-    { id: 'vocal_asistencia', type: 'select', label: `Asistencia (${c.vocalia})`, required: false, options: SI_NO },
+    { id: 'vocal_asistencia', type: 'select', label: `Asistencia (${c.vocalia})`, required: true, options: SI_NO },
     { id: 'consejero_nombre', type: 'text', label: `Consejería Electoral (${c.consejeria}): nombre completo`, required: false, maxLength: 100 },
-    { id: 'consejero_asistencia', type: 'select', label: `Asistencia (${c.consejeria})`, required: false, options: SI_NO },
+    { id: 'consejero_asistencia', type: 'select', label: `Asistencia (${c.consejeria})`, required: true, options: SI_NO },
   ];
   for (let i = 1; i <= OTROS_INTEGRANTES; i++) {
     fields.push(
       { id: `otro${i}_nombre`, type: 'text', label: `Otro integrante ${i}: nombre`, required: false, maxLength: 100 },
       { id: `otro${i}_cargo`, type: 'text', label: `Otro integrante ${i}: cargo`, required: false, maxLength: 60 },
-      { id: `otro${i}_asistencia`, type: 'select', label: `Otro integrante ${i}: asistencia`, required: false, options: SI_NO },
+      { id: `otro${i}_asistencia`, type: 'select', label: `Otro integrante ${i}: asistencia`, required: true, options: SI_NO, showIf: `otro${i}_nombre` },
     );
   }
 
@@ -196,10 +212,11 @@ export function cedulaFields(c: CedulaRecorrido): FormField[] {
     section('sec_observaciones', '6. Observaciones generales'),
     { id: 'obs_generales', type: 'textarea', label: 'Observaciones generales', required: false, maxLength: 1500 },
     { id: 'foto_evidencia', type: 'photo', label: 'Foto de evidencia (opcional)', required: false },
-    section('sec_firmas', 'Firmas', 'Firma con el dedo en la pantalla. Los nombres se toman de la sección 2.'),
-    { id: 'firma_tecnico', type: 'signature', label: 'Firma de la técnica(o) responsable', required: true },
-    { id: 'firma_vocal', type: 'signature', label: `Firma (${c.vocalia})`, required: false },
-    { id: 'firma_consejero', type: 'signature', label: `Firma (Consejería ${c.consejeria})`, required: false },
+    section('sec_firmas', 'Firmas', 'Firma obligatoria de cada persona que asistió (la del vocal, la consejería y los acompañantes aparece al marcar su asistencia como “Sí”). Toca “Firmar” para firmar a pantalla completa. Los nombres se toman de la sección 2.'),
+    { id: 'firma_tecnico', type: 'signature', label: 'Firma del Técnico en Organización Electoral (TOE)', required: true },
+    { id: 'firma_vocal', type: 'signature', label: `Firma (${c.vocalia})`, required: true, ...siAsistio('vocal_asistencia') },
+    { id: 'firma_consejero', type: 'signature', label: `Firma (Consejería ${c.consejeria})`, required: true, ...siAsistio('consejero_asistencia') },
+    ...firmasOtros(),
   );
   return fields;
 }
@@ -220,20 +237,20 @@ export function cedulaBlancoFields(): FormField[] {
     { id: 'km_recorridos', type: 'number', label: 'Distancia recorrida (km)', required: false, min: 0, max: 2000 },
 
     section('sec_integrantes', '2. Integrantes del recorrido'),
-    { id: 'tecnico_nombre', type: 'text', label: 'Técnica(o) responsable: nombre completo', required: true, maxLength: 100 },
-    { id: 'tecnico_asistencia', type: 'select', label: 'Asistencia de la técnica(o)', required: true, options: SI_NO },
+    { id: 'tecnico_nombre', type: 'text', label: 'Técnico en Organización Electoral (TOE): nombre completo', required: true, maxLength: 100 },
+    { id: 'tecnico_asistencia', type: 'select', label: 'Asistencia del TOE', required: true, options: SI_NO },
     { id: 'vocalia', type: 'select', label: 'Vocalía que acompaña', required: false, options: VOCALIAS },
     { id: 'vocal_nombre', type: 'text', label: 'Vocal: nombre completo', required: false, maxLength: 100 },
-    { id: 'vocal_asistencia', type: 'select', label: 'Asistencia del vocal', required: false, options: SI_NO },
+    { id: 'vocal_asistencia', type: 'select', label: 'Asistencia del vocal', required: true, options: SI_NO },
     { id: 'consejeria', type: 'select', label: 'Consejería Electoral', required: false, options: CONSEJERIAS },
     { id: 'consejero_nombre', type: 'text', label: 'Consejera(o) Electoral: nombre completo', required: false, maxLength: 100 },
-    { id: 'consejero_asistencia', type: 'select', label: 'Asistencia de la consejería', required: false, options: SI_NO },
+    { id: 'consejero_asistencia', type: 'select', label: 'Asistencia de la consejería', required: true, options: SI_NO },
   ];
   for (let i = 1; i <= OTROS_INTEGRANTES; i++) {
     fields.push(
       { id: `otro${i}_nombre`, type: 'text', label: `Otro integrante ${i}: nombre`, required: false, maxLength: 100 },
       { id: `otro${i}_cargo`, type: 'text', label: `Otro integrante ${i}: cargo`, required: false, maxLength: 60 },
-      { id: `otro${i}_asistencia`, type: 'select', label: `Otro integrante ${i}: asistencia`, required: false, options: SI_NO },
+      { id: `otro${i}_asistencia`, type: 'select', label: `Otro integrante ${i}: asistencia`, required: true, options: SI_NO, showIf: `otro${i}_nombre` },
     );
   }
 
@@ -256,8 +273,8 @@ export function cedulaBlancoFields(): FormField[] {
   }
 
   fields.push(
-    section('sec_croquis', '4. Croquis o imagen de ruta'),
-    { id: 'foto_ruta', type: 'photo', label: 'Foto o captura de la ruta (opcional)', required: false },
+    section('sec_croquis', '4. Croquis o imagen de ruta', 'Carga el croquis o una captura del mapa con la ruta: se ajusta solo al espacio de la cédula sin deformarse.'),
+    { id: CROQUIS_ID, type: 'photo', label: 'Croquis del recorrido', required: false, maxSide: 2400 },
     section('sec_resultados', '5. Resultados'),
   );
   for (const r of RESULTADOS) {
@@ -270,10 +287,11 @@ export function cedulaBlancoFields(): FormField[] {
     section('sec_observaciones', '6. Observaciones generales'),
     { id: 'obs_generales', type: 'textarea', label: 'Observaciones generales', required: false, maxLength: 1500 },
     { id: 'foto_evidencia', type: 'photo', label: 'Foto de evidencia (opcional)', required: false },
-    section('sec_firmas', 'Firmas', 'Firma con el dedo en la pantalla. Los nombres se toman de la sección 2.'),
-    { id: 'firma_tecnico', type: 'signature', label: 'Firma de la técnica(o) responsable', required: true },
-    { id: 'firma_vocal', type: 'signature', label: 'Firma del vocal', required: false },
-    { id: 'firma_consejero', type: 'signature', label: 'Firma de la consejería electoral', required: false },
+    section('sec_firmas', 'Firmas', 'Firma obligatoria de cada persona que asistió (la del vocal, la consejería y los acompañantes aparece al marcar su asistencia como “Sí”). Toca “Firmar” para firmar a pantalla completa. Los nombres se toman de la sección 2.'),
+    { id: 'firma_tecnico', type: 'signature', label: 'Firma del Técnico en Organización Electoral (TOE)', required: true },
+    { id: 'firma_vocal', type: 'signature', label: 'Firma del vocal', required: true, ...siAsistio('vocal_asistencia') },
+    { id: 'firma_consejero', type: 'signature', label: 'Firma de la consejería electoral', required: true, ...siAsistio('consejero_asistencia') },
+    ...firmasOtros(),
   );
   return fields;
 }

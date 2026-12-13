@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { ReactNode } from 'react';
 import { db } from '../storage/db.ts';
-import { cedulaDeRespuesta, FOTOS_POR_PARADA, fotoParadaId, OTROS_INTEGRANTES, RESULTADOS } from '../data/cedulas.ts';
+import { cedulaDeRespuesta, CROQUIS_ID, firmaOtroId, FOTOS_POR_PARADA, fotoParadaId, OTROS_INTEGRANTES, RESULTADOS } from '../data/cedulas.ts';
 import { useMediaUrl } from '../hooks/useMediaUrl.ts';
 import { isMediaRef } from '../lib/validation.ts';
 import { goBack, navigate } from '../lib/router.ts';
@@ -57,7 +57,7 @@ export function CedulaPrintPage({ submissionId }: { submissionId: string }) {
     return x === undefined || x === null ? '' : String(x);
   };
   const integrantes: { nombre: string; cargo: string; asistencia: string }[] = [
-    { nombre: s('tecnico_nombre') || c.tecnico, cargo: 'Técnica(o) responsable', asistencia: s('tecnico_asistencia') },
+    { nombre: s('tecnico_nombre') || c.tecnico, cargo: 'Técnico en Organización Electoral (TOE)', asistencia: s('tecnico_asistencia') },
     { nombre: s('vocal_nombre'), cargo: c.vocaliaNombre, asistencia: s('vocal_asistencia') },
     { nombre: s('consejero_nombre'), cargo: `Consejería Electoral (${c.consejeria})`, asistencia: s('consejero_asistencia') },
   ];
@@ -73,9 +73,15 @@ export function CedulaPrintPage({ submissionId }: { submissionId: string }) {
     .filter((x) => x.ids.length > 0);
 
   const firmas = [
-    { id: 'firma_tecnico', nombre: integrantes[0].nombre, cargo: 'Técnica(o) responsable' },
+    { id: 'firma_tecnico', nombre: integrantes[0].nombre, cargo: 'Técnico en Organización Electoral (TOE)' },
     { id: 'firma_vocal', nombre: integrantes[1].nombre, cargo: c.vocaliaNombre },
     { id: 'firma_consejero', nombre: integrantes[2].nombre, cargo: `Consejería Electoral (${c.consejeria})` },
+    // Acompañantes adicionales: su firma aparece cuando se capturó su nombre.
+    ...Array.from({ length: OTROS_INTEGRANTES }, (_, k) => ({
+      id: firmaOtroId(k + 1),
+      nombre: integrantes[3 + k].nombre,
+      cargo: integrantes[3 + k].cargo || 'Integrante del recorrido',
+    })).filter((f) => f.nombre),
   ];
 
   return (
@@ -110,7 +116,7 @@ export function CedulaPrintPage({ submissionId }: { submissionId: string }) {
                 ['Fecha', c.fechaTexto],
                 ['Hora de salida de la JDE', `${s('hora_salida')} hrs${c.enBlanco ? '' : ` (programada ${c.salida})`}`],
                 ['Hora de conclusión', `${s('hora_conclusion')} hrs${c.enBlanco ? '' : ` (estimada ${c.regreso})`}`],
-                ['Técnica(o) responsable', integrantes[0].nombre],
+                ['Técnico en Organización Electoral (TOE)', integrantes[0].nombre],
                 ['Camioneta', s('camioneta')],
                 [c.enBlanco ? 'Ruta' : 'Ruta programada', `JDE → ${c.paradas.map((p, i) => `(${i + 1}) ${p.seccion} ${p.tipos}`).join(' → ')} → JDE`],
               ].map(([k, val]) => (
@@ -194,7 +200,9 @@ export function CedulaPrintPage({ submissionId }: { submissionId: string }) {
           {/* Las secciones 4 a 6 siguen a continuación (sin hoja nueva forzada) para no dejar espacios en blanco. */}
           <div className="break-inside-avoid">
             <H>4. CROQUIS O IMAGEN DE RUTA</H>
-            {!c.enBlanco && (
+            {c.enBlanco ? (
+              <MediaImg values={v} id={CROQUIS_ID} alt="Croquis del recorrido" className="mx-auto max-h-[70mm] max-w-full border border-slate-300 object-contain" />
+            ) : (
               <img src={`${BASE}cedulas/croquis-${c.no}.jpg`} alt={`Croquis del recorrido ${c.no}`} className="mx-auto max-h-[70mm] border border-slate-300" />
             )}
           </div>
@@ -241,7 +249,7 @@ export function CedulaPrintPage({ submissionId }: { submissionId: string }) {
           </div>
           <MediaImg values={v} id="foto_evidencia" alt="Foto de evidencia" className="mt-2 max-h-[45mm] border border-slate-300" />
 
-          <div className="mt-6 grid grid-cols-3 gap-4 break-inside-avoid text-center text-[8.5pt]">
+          <div className="mt-6 grid grid-cols-3 gap-x-4 gap-y-6 break-inside-avoid text-center text-[8.5pt]">
             {firmas.map((f) => (
               <div key={f.id}>
                 <div className="flex h-[22mm] items-end justify-center">

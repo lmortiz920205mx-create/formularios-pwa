@@ -49,6 +49,10 @@ export interface FormField {
   defaultValue?: string | number;
   /** Solo se muestra (y se valida) cuando el campo con este id tiene valor. */
   showIf?: string;
+  /** Con `showIf`: solo se muestra si ese campo vale exactamente esto (p. ej. asistencia "Sí"). */
+  showIfValue?: string;
+  /** Fotos: lado mayor máximo en px al guardar (predeterminado 1280). Más alto para croquis o mapas. */
+  maxSide?: number;
 }
 
 export interface FormTemplate {

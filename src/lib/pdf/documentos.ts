@@ -1,6 +1,6 @@
 import { ANEXO2_ID } from '../../data/anexo2.ts';
 import { ANEXO2_MARCAS, ANEXO2_PAGINAS, ANEXO2_TEXTOS } from '../../data/anexo2Layout.ts';
-import { cedulaDeRespuesta, FOTOS_POR_PARADA, fotoParadaId, OTROS_INTEGRANTES, RESULTADOS, type CedulaVista } from '../../data/cedulas.ts';
+import { cedulaDeRespuesta, CROQUIS_ID, firmaOtroId, FOTOS_POR_PARADA, fotoParadaId, OTROS_INTEGRANTES, RESULTADOS, type CedulaVista } from '../../data/cedulas.ts';
 import { mediaRepo } from '../../storage/mediaRepo.ts';
 import { anexo2Llenado, ENCABEZADO, fitSize, maxSize } from '../anexo2Formato.ts';
 import { bySection, submissionSubtitle, valueText } from '../submissionText.ts';
@@ -116,7 +116,7 @@ async function cedulaPdf(sub: Submission, c: CedulaVista): Promise<PdfFile> {
 
   doc.heading('1. DATOS GENERALES DEL RECORRIDO');
   const integrantes = [
-    { nombre: s('tecnico_nombre') || c.tecnico, cargo: 'Técnica(o) responsable', asistencia: s('tecnico_asistencia') },
+    { nombre: s('tecnico_nombre') || c.tecnico, cargo: 'Técnico en Organización Electoral (TOE)', asistencia: s('tecnico_asistencia') },
     { nombre: s('vocal_nombre'), cargo: c.vocaliaNombre, asistencia: s('vocal_asistencia') },
     { nombre: s('consejero_nombre'), cargo: `Consejería Electoral (${c.consejeria})`, asistencia: s('consejero_asistencia') },
   ];
@@ -129,7 +129,7 @@ async function cedulaPdf(sub: Submission, c: CedulaVista): Promise<PdfFile> {
       ['Fecha', c.fechaTexto],
       ['Hora de salida de la JDE', `${s('hora_salida')} hrs${c.enBlanco ? '' : ` (programada ${c.salida})`}`],
       ['Hora de conclusión', `${s('hora_conclusion')} hrs${c.enBlanco ? '' : ` (estimada ${c.regreso})`}`],
-      ['Técnica(o) responsable', integrantes[0].nombre],
+      ['Técnico en Organización Electoral (TOE)', integrantes[0].nombre],
       ['Camioneta', s('camioneta')],
       [c.enBlanco ? 'Ruta' : 'Ruta programada', `JDE → ${c.paradas.map((p, i) => `(${i + 1}) ${p.seccion} ${p.tipos}`).join(' → ')} → JDE`],
     ].map(([k, val]) => [{ text: k, bold: true }, { text: val }]),
@@ -177,7 +177,8 @@ async function cedulaPdf(sub: Submission, c: CedulaVista): Promise<PdfFile> {
     { bold: true },
   );
 
-  const croquis = c.enBlanco ? null : await loadImageUrl(`${BASE}cedulas/croquis-${c.no}.jpg`).catch(() => null);
+  // Cédula en blanco: el croquis cargado por el técnico; se ajusta al espacio sin deformarse.
+  const croquis = c.enBlanco ? await mediaImg(v, CROQUIS_ID) : await loadImageUrl(`${BASE}cedulas/croquis-${c.no}.jpg`).catch(() => null);
   doc.heading('4. CROQUIS O IMAGEN DE RUTA', 10.5, croquis ? 200 : 40);
   if (croquis) doc.image(croquis, 198);
   const fotoRuta = await mediaImg(v, 'foto_ruta');
@@ -215,19 +216,29 @@ async function cedulaPdf(sub: Submission, c: CedulaVista): Promise<PdfFile> {
   const evid = await mediaImg(v, 'foto_evidencia');
   if (evid) doc.image(evid, 128);
 
-  // Firmas: tres columnas que no se separan entre hojas.
+  // Firmas: filas de tres columnas; una fila no se separa entre hojas.
   const firmas = [
-    { id: 'firma_tecnico', nombre: integrantes[0].nombre, cargo: 'Técnica(o) responsable' },
+    { id: 'firma_tecnico', nombre: integrantes[0].nombre, cargo: 'Técnico en Organización Electoral (TOE)' },
     { id: 'firma_vocal', nombre: integrantes[1].nombre, cargo: c.vocaliaNombre },
     { id: 'firma_consejero', nombre: integrantes[2].nombre, cargo: `Consejería Electoral (${c.consejeria})` },
+    // Acompañantes adicionales: su firma aparece cuando se capturó su nombre.
+    ...Array.from({ length: OTROS_INTEGRANTES }, (_, k) => ({
+      id: firmaOtroId(k + 1),
+      nombre: integrantes[3 + k].nombre,
+      cargo: integrantes[3 + k].cargo || 'Integrante del recorrido',
+    })).filter((f) => f.nombre),
   ];
-  doc.ensure(100);
-  doc.space(14);
   const colW = (doc.width - 24) / 3;
-  const top = doc.y;
-  for (let i = 0; i < 3; i++) {
+  doc.space(14);
+  let top = doc.y;
+  for (let i = 0; i < firmas.length; i++) {
+    if (i % 3 === 0) {
+      if (i > 0) doc.y = top + 104;
+      doc.ensure(100);
+      top = doc.y;
+    }
     const f = firmas[i];
-    const x = doc.left + i * (colW + 12);
+    const x = doc.left + (i % 3) * (colW + 12);
     const img = await mediaImg(v, f.id);
     if (img) doc.imageFit(img, x, top, colW, 58);
     doc.ctx.beginPath();

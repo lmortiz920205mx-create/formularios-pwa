@@ -7,15 +7,21 @@ import type { MediaRef } from '../../types.ts';
 const MAX_SIDE = 1280;
 
 /** Reduce la foto (máx. 1280 px, JPEG 0.8) para ahorrar espacio local y datos al subir. */
-async function compress(file: File): Promise<Blob> {
+async function compress(file: File, maxSide = MAX_SIDE): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(bitmap.width * scale);
   canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#fff'; // capturas PNG con transparencia: fondo blanco en lugar de negro
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  }
   bitmap.close();
-  const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', 0.8));
+  const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', maxSide > MAX_SIDE ? 0.9 : 0.8));
   if (!blob) throw new Error('No se pudo procesar la imagen.');
   return blob;
 }
@@ -30,9 +36,11 @@ interface Props {
   keepReplaced?: boolean;
   /** Vista reducida (miniatura y botones cortos) para series de fotos. */
   compact?: boolean;
+  /** Lado mayor máximo al guardar (px). */
+  maxSide?: number;
 }
 
-export function PhotoInput({ id, ownerId, value, onChange, invalid, keepReplaced, compact }: Props) {
+export function PhotoInput({ id, ownerId, value, onChange, invalid, keepReplaced, compact, maxSide }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -44,7 +52,7 @@ export function PhotoInput({ id, ownerId, value, onChange, invalid, keepReplaced
     setBusy(true);
     setError(null);
     try {
-      const blob = await compress(file);
+      const blob = await compress(file, maxSide);
       const mediaId = await mediaRepo.save(blob, ownerId);
       if (value && !keepReplaced) await mediaRepo.remove(value.mediaId).catch(() => undefined); // no dejar huérfanos
       onChange({ mediaId });

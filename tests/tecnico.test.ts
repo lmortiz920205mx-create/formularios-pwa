@@ -6,6 +6,8 @@ import { CEDULAS } from '../src/data/cedulasData.ts';
 
 test('el nombre elegido coincide con el de la programación sin importar acentos ni apellidos', () => {
   assert.ok(mismoTecnico('Luis', 'Luis'));
+  assert.ok(mismoTecnico('Luis', 'Luis Jesús Méndez Ortiz'));
+  assert.ok(mismoTecnico('Luis Jesus Mendez Ortiz', 'Luis Jesús Méndez Ortiz'));
   assert.ok(mismoTecnico('luis jesús méndez', 'Luis'));
   assert.ok(mismoTecnico('  LUÍS ', 'Luis'));
   assert.ok(!mismoTecnico('Luisa', 'Luis'));

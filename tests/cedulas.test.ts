@@ -89,3 +89,29 @@ test('cédula en blanco: válida, paradas progresivas y cédula armada con lo ca
   assert.equal(c.fechaTexto, 'Miércoles 10 de febrero de 2027');
   assert.deepEqual(desgloseCasillas(['B, C1, C2', 'MECVA', 'S1']), { B: 1, C: 2, E: 0, S: 1, MECVA: 1 });
 });
+
+test('firmas obligatorias, firma por acompañante adicional, TOE y croquis en la cédula en blanco', async () => {
+  const { cedulaBlancoTemplate, CROQUIS_ID } = await import('../src/data/cedulas.ts');
+  const { isVisible } = await import('../src/lib/validation.ts');
+  for (const t of [cedulaTemplates()[0], cedulaBlancoTemplate()]) {
+    const f = (id: string) => t.fields.find((x) => x.id === id)!;
+    for (const id of ['firma_tecnico', 'firma_vocal', 'firma_consejero', 'firma_otro1', 'firma_otro2']) assert.equal(f(id).required, true, id);
+    assert.match(f('tecnico_nombre').label, /Técnico en Organización Electoral \(TOE\)/);
+    // Cada firma se exige solo si la persona asistió; la del TOE siempre.
+    assert.equal(isVisible(f('firma_otro1'), {}), false);
+    assert.ok(!validateValues(t.fields, {}).firma_otro1);
+    const conOtro = validateValues(t.fields, { otro1_nombre: 'Ana' });
+    assert.ok(conOtro.otro1_asistencia && !conOtro.firma_otro1);
+    assert.ok(validateValues(t.fields, { otro1_nombre: 'Ana', otro1_asistencia: 'Sí' }).firma_otro1);
+    assert.ok(!validateValues(t.fields, { otro1_nombre: 'Ana', otro1_asistencia: 'No' }).firma_otro1);
+    const sinVocal = validateValues(t.fields, { vocal_asistencia: 'No', consejero_asistencia: 'No' });
+    assert.ok(!sinVocal.firma_vocal && !sinVocal.firma_consejero && sinVocal.firma_tecnico);
+    const conVocal = validateValues(t.fields, { vocal_asistencia: 'Sí', consejero_asistencia: 'Sí' });
+    assert.ok(conVocal.firma_vocal && conVocal.firma_consejero);
+    assert.ok(validateValues(t.fields, {}).vocal_asistencia);
+  }
+  const croquis = cedulaBlancoTemplate().fields.find((x) => x.id === CROQUIS_ID)!;
+  assert.equal(croquis.type, 'photo');
+  assert.ok((croquis.maxSide ?? 0) > 1280);
+  assert.equal(cedulaTemplates()[0].fields.find((x) => x.id === 'tecnico_nombre')!.defaultValue, 'Luis Jesús Méndez Ortiz');
+});
