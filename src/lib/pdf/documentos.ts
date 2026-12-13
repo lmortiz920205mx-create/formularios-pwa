@@ -1,7 +1,6 @@
 import { ANEXO2_ID } from '../../data/anexo2.ts';
 import { ANEXO2_MARCAS, ANEXO2_PAGINAS, ANEXO2_TEXTOS } from '../../data/anexo2Layout.ts';
-import { cedulaFor, FOTOS_POR_PARADA, fotoParadaId, OTROS_INTEGRANTES, RESULTADOS } from '../../data/cedulas.ts';
-import type { CedulaRecorrido } from '../../data/cedulasData.ts';
+import { cedulaDeRespuesta, FOTOS_POR_PARADA, fotoParadaId, OTROS_INTEGRANTES, RESULTADOS, type CedulaVista } from '../../data/cedulas.ts';
 import { mediaRepo } from '../../storage/mediaRepo.ts';
 import { anexo2Llenado, ENCABEZADO, fitSize, maxSize } from '../anexo2Formato.ts';
 import { bySection, submissionSubtitle, valueText } from '../submissionText.ts';
@@ -101,7 +100,7 @@ async function anexo2Pdf(sub: Submission): Promise<PdfFile> {
 
 // ---------------------------------------------------------------- Cédula de recorrido
 
-async function cedulaPdf(sub: Submission, c: CedulaRecorrido): Promise<PdfFile> {
+async function cedulaPdf(sub: Submission, c: CedulaVista): Promise<PdfFile> {
   const v = sub.values;
   const s = (id: string) => {
     const x = v[id];
@@ -128,11 +127,11 @@ async function cedulaPdf(sub: Submission, c: CedulaRecorrido): Promise<PdfFile> 
     rows: [
       ['Municipio(s)', c.municipio],
       ['Fecha', c.fechaTexto],
-      ['Hora de salida de la JDE', `${s('hora_salida')} hrs (programada ${c.salida})`],
-      ['Hora de conclusión', `${s('hora_conclusion')} hrs (estimada ${c.regreso})`],
+      ['Hora de salida de la JDE', `${s('hora_salida')} hrs${c.enBlanco ? '' : ` (programada ${c.salida})`}`],
+      ['Hora de conclusión', `${s('hora_conclusion')} hrs${c.enBlanco ? '' : ` (estimada ${c.regreso})`}`],
       ['Técnica(o) responsable', integrantes[0].nombre],
       ['Camioneta', s('camioneta')],
-      ['Ruta programada', `JDE → ${c.paradas.map((p, i) => `(${i + 1}) ${p.seccion} ${p.tipos}`).join(' → ')} → JDE`],
+      [c.enBlanco ? 'Ruta' : 'Ruta programada', `JDE → ${c.paradas.map((p, i) => `(${i + 1}) ${p.seccion} ${p.tipos}`).join(' → ')} → JDE`],
     ].map(([k, val]) => [{ text: k, bold: true }, { text: val }]),
   });
 
@@ -163,7 +162,7 @@ async function cedulaPdf(sub: Submission, c: CedulaRecorrido): Promise<PdfFile> 
       const n = i + 1;
       const res = [s(`parada_${n}_hora`), s(`parada_${n}_obs`), fotos[i].length ? `${fotos[i].length} foto(s) en anexo` : ''].filter(Boolean).join(' · ');
       return [
-        { text: `(${n}) ${p.seccion}`, sub: `prog. ${p.llegada}`, align: 'center' },
+        { text: `(${n}) ${p.seccion}`, sub: c.enBlanco ? undefined : `prog. ${p.llegada}`, align: 'center' },
         { text: p.tipos, align: 'center' },
         { text: p.ubicacion },
         { text: p.domicilio },
@@ -178,12 +177,17 @@ async function cedulaPdf(sub: Submission, c: CedulaRecorrido): Promise<PdfFile> 
     { bold: true },
   );
 
-  const croquis = await loadImageUrl(`${BASE}cedulas/croquis-${c.no}.jpg`).catch(() => null);
+  const croquis = c.enBlanco ? null : await loadImageUrl(`${BASE}cedulas/croquis-${c.no}.jpg`).catch(() => null);
   doc.heading('4. CROQUIS O IMAGEN DE RUTA', 10.5, croquis ? 200 : 40);
   if (croquis) doc.image(croquis, 198);
   const fotoRuta = await mediaImg(v, 'foto_ruta');
   if (fotoRuta) doc.image(fotoRuta, 140);
-  doc.paragraph(`Distancia estimada: ${c.km} km${s('km_recorridos') ? ` · Distancia real: ${s('km_recorridos')} km` : ''}`, 9);
+  doc.paragraph(
+    c.enBlanco
+      ? `Distancia recorrida: ${s('km_recorridos') || '—'} km`
+      : `Distancia estimada: ${c.km} km${s('km_recorridos') ? ` · Distancia real: ${s('km_recorridos')} km` : ''}`,
+    9,
+  );
 
   doc.heading('5. RESULTADOS', 10.5, 120);
   doc.table({
@@ -275,7 +279,7 @@ async function cedulaPdf(sub: Submission, c: CedulaRecorrido): Promise<PdfFile> 
     });
   }
 
-  return finish(doc, `Cédula de recorrido ${c.no}`, `Cedula_Recorrido_${c.no}_${c.fecha}.pdf`);
+  return finish(doc, `Cédula de recorrido ${c.no}`, `Cedula_Recorrido_${c.no}_${safeName(c.tecnico.split(' ')[0] || 'TOE')}_${c.fecha}.pdf`.replace(/_(?=_)/g, ''));
 }
 
 // ---------------------------------------------------------------- Cualquier formulario (tabla)
@@ -321,7 +325,7 @@ async function tablaPdf(sub: Submission): Promise<PdfFile> {
 
 /** PDF de la respuesta: cédula, Anexo 2 (formato oficial o tabla) o tabla genérica. */
 export function submissionPdf(sub: Submission, opts: { anexo2Tabla?: boolean } = {}): Promise<PdfFile> {
-  const c = cedulaFor(sub.templateId);
+  const c = cedulaDeRespuesta(sub.templateId, sub.values);
   if (c) return cedulaPdf(sub, c);
   if (sub.templateId === ANEXO2_ID && !opts.anexo2Tabla) return anexo2Pdf(sub);
   return tablaPdf(sub);

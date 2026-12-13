@@ -5,17 +5,26 @@ import { draftsRepo } from '../storage/draftsRepo.ts';
 import { submissionsRepo } from '../storage/submissionsRepo.ts';
 import { syncPending } from '../sync/syncEngine.ts';
 import { requestBackgroundSync } from '../sync/triggers.ts';
-import { coerceValues, defaultValues, qtyKey, validateValues, type FieldErrors } from '../lib/validation.ts';
+import { coerceValues, defaultValues, qtyKey, validateValues, isVisible, type FieldErrors } from '../lib/validation.ts';
 import { goBack, navigate } from '../lib/router.ts';
 import { errorMessage, formatTime } from '../lib/format.ts';
 import { FieldInput } from '../components/fields/FieldInput.tsx';
 import { Button, EmptyState, ErrorBox, Notice, Spinner } from '../components/ui.tsx';
 import { useOnlineStatus } from '../hooks/useOnlineStatus.ts';
-import { cedulaFor, isCedulaTemplate } from '../data/cedulas.ts';
+import { CEDULA_BLANCO_ID, cedulaFor, isCedulaTemplate } from '../data/cedulas.ts';
+import { getTecnico } from '../lib/tecnico.ts';
 import { CedulaResumen } from '../components/CedulaResumen.tsx';
-import type { FieldValue, FormValues } from '../types.ts';
+import type { FieldValue, FormField, FormValues } from '../types.ts';
+
+/** Valores predeterminados; en la cédula en blanco también el nombre de la técnica(o) de este teléfono. */
+function prefill(templateId: string, fields: FormField[]): FormValues {
+  const base = defaultValues(fields);
+  const tecnico = getTecnico();
+  return templateId === CEDULA_BLANCO_ID && tecnico ? { ...base, tecnico_nombre: tecnico } : base;
+}
 
 export function FillPage({ templateId }: { templateId: string }) {
+  const formDefaults = (fields: FormField[]) => prefill(templateId, fields);
   // undefined = cargando, null = no existe
   const template = useLiveQuery(() => db.templates.get(templateId).then((t) => t ?? null), [templateId]);
   const online = useOnlineStatus();
@@ -60,7 +69,7 @@ export function FillPage({ templateId }: { templateId: string }) {
     // un borrador (si no, al abrir o descartar un formulario prellenado volvería a aparecer como "Borrador").
     const captured = coerceValues(template.fields, valuesRef.current);
     const changedCaptured = JSON.stringify(captured) !== JSON.stringify(valuesRef.current);
-    const merged = { ...defaultValues(template.fields), ...captured };
+    const merged = { ...formDefaults(template.fields), ...captured };
     if (changedCaptured || JSON.stringify(merged) !== JSON.stringify(valuesRef.current)) {
       valuesRef.current = merged;
       if (changedCaptured) dirty.current = true;
@@ -156,7 +165,7 @@ export function FillPage({ templateId }: { templateId: string }) {
     dirty.current = false;
     await draftsRepo.remove(templateId);
     await db.media.where('ownerId').equals(templateId).delete();
-    valuesRef.current = template ? defaultValues(template.fields) : {};
+    valuesRef.current = template ? formDefaults(template.fields) : {};
     setValues(valuesRef.current);
     setErrors({});
     setSavedAt(null);
@@ -187,7 +196,7 @@ export function FillPage({ templateId }: { templateId: string }) {
             variant="secondary"
             onClick={() => {
               submitted.current = false;
-              valuesRef.current = template ? defaultValues(template.fields) : {};
+              valuesRef.current = template ? formDefaults(template.fields) : {};
               setValues(valuesRef.current);
               setSavedAt(null);
               setDone(false);
@@ -224,7 +233,7 @@ export function FillPage({ templateId }: { templateId: string }) {
       {Object.keys(errors).length > 0 && <ErrorBox>Revisa los campos marcados antes de enviar.</ErrorBox>}
       {error && <ErrorBox>{error}</ErrorBox>}
 
-      {template.fields.map((f) => (
+      {template.fields.filter((f) => isVisible(f, values)).map((f) => (
         <FieldInput
           key={f.id}
           field={f}

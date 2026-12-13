@@ -1,5 +1,5 @@
-import type { FormField } from '../types.ts';
-import { CEDULAS, type CedulaRecorrido } from './cedulasData.ts';
+import type { FormField, FormValues } from '../types.ts';
+import { CEDULAS, type CedulaParada, type CedulaRecorrido } from './cedulasData.ts';
 
 /**
  * Plantillas "Cédula de programación de recorridos" (una por recorrido de verificación).
@@ -8,13 +8,86 @@ import { CEDULAS, type CedulaRecorrido } from './cedulasData.ts';
  * La cédula final se genera con el formato oficial en `#/cedula/<idRespuesta>` (imprimir / guardar PDF).
  */
 /** Súbela cuando cambien los campos o los datos: la app actualiza las plantillas ya instaladas. */
-export const CEDULAS_VERSION = 3;
+export const CEDULAS_VERSION = 4;
 export const CEDULA_PREFIX = 'cedula-rec-';
 export const cedulaTemplateId = (no: number) => `${CEDULA_PREFIX}${no}`;
 
 export const isCedulaTemplate = (templateId: string) => templateId.startsWith(CEDULA_PREFIX);
+/** Recorrido programado de la plantilla (no aplica a la cédula en blanco). */
 export const cedulaFor = (templateId: string): CedulaRecorrido | undefined =>
   isCedulaTemplate(templateId) ? CEDULAS.find((c) => cedulaTemplateId(c.no) === templateId) : undefined;
+
+/** Cédula en blanco: para cualquier técnico o recorrido no programado; todo se captura a mano. */
+export const CEDULA_BLANCO_ID = `${CEDULA_PREFIX}blanco`;
+/** Paradas posibles en la cédula en blanco (cada una aparece al llenar la sección de la anterior). */
+export const PARADAS_BLANCO = 15;
+export const VOCALIAS = [
+  'Vocal de Organización Electoral (VOE)',
+  'Vocal de Capacitación Electoral y Educación Cívica (VCYEC)',
+  'Vocal Secretario (VS)',
+  'Vocal del Registro Federal de Electores (VRFE)',
+  'Vocal Ejecutivo (VE)',
+];
+export const CONSEJERIAS = ['CE 1', 'CE 2', 'CE 3', 'CE 4', 'CE 5', 'CE 6'];
+
+/** Cédula lista para mostrar: la programada, o la armada con lo capturado en la cédula en blanco. */
+export type CedulaVista = CedulaRecorrido & { enBlanco?: boolean };
+
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+export function fechaLarga(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return iso;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return `${DIAS[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}`;
+}
+
+/** Cuenta casillas por tipo a partir de textos como "B, C1, C2" o "E1C1". */
+export function desgloseCasillas(tipos: string[]): CedulaRecorrido['desglose'] {
+  const d = { B: 0, C: 0, E: 0, S: 0, MECVA: 0 };
+  for (const t of tipos)
+    for (const m of t.toUpperCase().matchAll(/MECVA|[BCES]/g)) d[m[0] as keyof typeof d]++;
+  return d;
+}
+
+export function cedulaDeRespuesta(templateId: string, values: FormValues): CedulaVista | undefined {
+  if (templateId !== CEDULA_BLANCO_ID) return cedulaFor(templateId);
+  const s = (id: string) => (values[id] === undefined || values[id] === null ? '' : String(values[id]).trim());
+  const paradas: CedulaParada[] = [];
+  for (let n = 1; n <= PARADAS_BLANCO && s(`parada_${n}_seccion`); n++)
+    paradas.push({
+      seccion: s(`parada_${n}_seccion`),
+      tipos: s(`parada_${n}_tipos`).toUpperCase(),
+      ubicacion: s(`parada_${n}_ubicacion`).toUpperCase(),
+      domicilio: s(`parada_${n}_domicilio`).toUpperCase(),
+      llegada: s(`parada_${n}_hora`),
+      tipoLugar: 'Sin horario',
+      horario: '',
+      fueraHorario: 0,
+    });
+  const desglose = desgloseCasillas(paradas.map((p) => p.tipos));
+  const vocal = s('vocalia');
+  const fecha = s('fecha');
+  return {
+    enBlanco: true,
+    no: Number(s('no_recorrido')) || 0,
+    municipio: s('municipio'),
+    fecha,
+    fechaTexto: fechaLarga(fecha),
+    tecnico: s('tecnico_nombre'),
+    vocalia: /\(([^)]+)\)/.exec(vocal)?.[1] ?? 'Vocal',
+    vocaliaNombre: vocal || 'Vocalía',
+    consejeria: s('consejeria') || 'CE',
+    secciones: [...new Set(paradas.map((p) => p.seccion))].join(', '),
+    totalCasillas: Object.values(desglose).reduce((a, b) => a + b, 0),
+    desglose,
+    salida: '',
+    regreso: '',
+    km: Number(s('km_recorridos')) || 0,
+    manejoMin: 0,
+    paradas,
+  };
+}
 
 export const RESULTADOS: { id: string; label: string }[] = [
   { id: 'domicilios_localizados', label: 'Domicilios localizados' },
@@ -133,3 +206,81 @@ export function cedulaFields(c: CedulaRecorrido): FormField[] {
 
 export const cedulaTemplates = () =>
   CEDULAS.map((c) => ({ id: cedulaTemplateId(c.no), name: cedulaName(c), description: cedulaDescription(c), fields: cedulaFields(c) }));
+
+/** Plantilla de la cédula en blanco: mismos campos que las programadas, pero los datos del recorrido se capturan. */
+export function cedulaBlancoFields(): FormField[] {
+  const fields: FormField[] = [
+    section('sec_datos', '1. Datos generales del recorrido', 'Cédula en blanco: captura los datos del recorrido. Al guardar se genera la cédula PDF con el mismo formato.'),
+    { id: 'no_recorrido', type: 'number', label: 'No. de recorrido', required: true, min: 1, max: 999 },
+    { id: 'municipio', type: 'text', label: 'Municipio(s)', required: true, maxLength: 120, help: 'Ej. 108 Minatitlán' },
+    { id: 'fecha', type: 'date', label: 'Fecha del recorrido', required: true },
+    { id: 'hora_salida', type: 'time', label: 'Hora de salida de la JDE', required: true },
+    { id: 'hora_conclusion', type: 'time', label: 'Hora de conclusión', required: true },
+    { id: 'camioneta', type: 'text', label: 'Camioneta (número económico o placas)', required: true, maxLength: 60 },
+    { id: 'km_recorridos', type: 'number', label: 'Distancia recorrida (km)', required: false, min: 0, max: 2000 },
+
+    section('sec_integrantes', '2. Integrantes del recorrido'),
+    { id: 'tecnico_nombre', type: 'text', label: 'Técnica(o) responsable: nombre completo', required: true, maxLength: 100 },
+    { id: 'tecnico_asistencia', type: 'select', label: 'Asistencia de la técnica(o)', required: true, options: SI_NO },
+    { id: 'vocalia', type: 'select', label: 'Vocalía que acompaña', required: false, options: VOCALIAS },
+    { id: 'vocal_nombre', type: 'text', label: 'Vocal: nombre completo', required: false, maxLength: 100 },
+    { id: 'vocal_asistencia', type: 'select', label: 'Asistencia del vocal', required: false, options: SI_NO },
+    { id: 'consejeria', type: 'select', label: 'Consejería Electoral', required: false, options: CONSEJERIAS },
+    { id: 'consejero_nombre', type: 'text', label: 'Consejera(o) Electoral: nombre completo', required: false, maxLength: 100 },
+    { id: 'consejero_asistencia', type: 'select', label: 'Asistencia de la consejería', required: false, options: SI_NO },
+  ];
+  for (let i = 1; i <= OTROS_INTEGRANTES; i++) {
+    fields.push(
+      { id: `otro${i}_nombre`, type: 'text', label: `Otro integrante ${i}: nombre`, required: false, maxLength: 100 },
+      { id: `otro${i}_cargo`, type: 'text', label: `Otro integrante ${i}: cargo`, required: false, maxLength: 60 },
+      { id: `otro${i}_asistencia`, type: 'select', label: `Otro integrante ${i}: asistencia`, required: false, options: SI_NO },
+    );
+  }
+
+  fields.push(
+    section('sec_casillas', '3. Secciones y casillas visitadas', 'Captura cada domicilio en el orden de visita. Al escribir la sección aparece el resto de la parada y el lugar para la siguiente.'),
+  );
+  for (let n = 1; n <= PARADAS_BLANCO; n++) {
+    const own = `parada_${n}_seccion`;
+    fields.push(
+      { id: own, type: 'text', label: `Parada ${n}: sección`, required: n === 1, maxLength: 10, showIf: n > 1 ? `parada_${n - 1}_seccion` : undefined, help: n > 1 ? 'Déjala vacía si ya no hubo más paradas.' : undefined },
+      { id: `parada_${n}_tipos`, type: 'text', label: `Parada ${n}: tipo(s) de casilla`, required: true, maxLength: 40, help: 'Ej. B, C1 o E1C1', showIf: own },
+      { id: `parada_${n}_ubicacion`, type: 'text', label: `Parada ${n}: ubicación propuesta`, required: false, maxLength: 150, showIf: own },
+      { id: `parada_${n}_domicilio`, type: 'textarea', label: `Parada ${n}: domicilio (incluir manzanas)`, required: false, maxLength: 400, showIf: own },
+      { id: `parada_${n}`, type: 'select', label: `Parada ${n}: resultado`, required: true, options: RESULTADO_PARADA, showIf: own },
+      { id: `parada_${n}_hora`, type: 'time', label: `Parada ${n}: hora de llegada`, required: false, showIf: own },
+      { id: `parada_${n}_obs`, type: 'text', label: `Parada ${n}: observaciones`, required: false, maxLength: 200, showIf: own },
+    );
+    for (let k = 1; k <= FOTOS_POR_PARADA; k++)
+      fields.push({ id: fotoParadaId(n, k), type: 'photo', label: `Foto ${k} · parada ${n}`, required: false, compact: true, showIf: own });
+  }
+
+  fields.push(
+    section('sec_croquis', '4. Croquis o imagen de ruta'),
+    { id: 'foto_ruta', type: 'photo', label: 'Foto o captura de la ruta (opcional)', required: false },
+    section('sec_resultados', '5. Resultados'),
+  );
+  for (const r of RESULTADOS) {
+    fields.push(
+      { id: `res_${r.id}`, type: 'select', label: r.label, required: true, options: SI_NO },
+      { id: `res_${r.id}_obs`, type: 'text', label: `Observaciones: ${r.label.toLowerCase()}`, required: false, maxLength: 200 },
+    );
+  }
+  fields.push(
+    section('sec_observaciones', '6. Observaciones generales'),
+    { id: 'obs_generales', type: 'textarea', label: 'Observaciones generales', required: false, maxLength: 1500 },
+    { id: 'foto_evidencia', type: 'photo', label: 'Foto de evidencia (opcional)', required: false },
+    section('sec_firmas', 'Firmas', 'Firma con el dedo en la pantalla. Los nombres se toman de la sección 2.'),
+    { id: 'firma_tecnico', type: 'signature', label: 'Firma de la técnica(o) responsable', required: true },
+    { id: 'firma_vocal', type: 'signature', label: 'Firma del vocal', required: false },
+    { id: 'firma_consejero', type: 'signature', label: 'Firma de la consejería electoral', required: false },
+  );
+  return fields;
+}
+
+export const cedulaBlancoTemplate = () => ({
+  id: CEDULA_BLANCO_ID,
+  name: 'Cédula de recorrido (en blanco)',
+  description: 'Para cualquier técnico o recorrido no programado: se capturan municipio, fecha, secciones y casillas. Genera la misma cédula PDF.',
+  fields: cedulaBlancoFields(),
+});

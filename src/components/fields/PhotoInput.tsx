@@ -34,6 +34,7 @@ interface Props {
 
 export function PhotoInput({ id, ownerId, value, onChange, invalid, keepReplaced, compact }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const galleryRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { url, missing } = useMediaUrl(value?.mediaId);
@@ -52,6 +53,7 @@ export function PhotoInput({ id, ownerId, value, onChange, invalid, keepReplaced
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = '';
+      if (galleryRef.current) galleryRef.current.value = '';
     }
   };
 
@@ -71,15 +73,22 @@ export function PhotoInput({ id, ownerId, value, onChange, invalid, keepReplaced
         className="sr-only"
         onChange={(e) => void pick(e.target.files?.[0])}
       />
+      {/* Sin "capture": el teléfono abre la galería / archivos en lugar de la cámara. */}
+      <input ref={galleryRef} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => void pick(e.target.files?.[0])} />
       {value && (
         <div className="mb-2 overflow-hidden rounded-lg border border-slate-300 bg-white">
           {url ? <img src={url} alt="Foto adjunta" className={`${compact ? "h-28 object-cover" : "max-h-64 object-contain"} w-full`} /> : <p className="p-6 text-center text-sm text-slate-500">{missing ? 'La foto ya no está disponible.' : 'Cargando…'}</p>}
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => inputRef.current?.click()} disabled={busy} className={invalid ? 'border-red-500' : ''}>
-          {busy ? 'Procesando…' : value ? (compact ? 'Cambiar' : 'Cambiar foto') : compact ? '📷 Foto' : 'Tomar o elegir foto'}
+        <Button onClick={() => inputRef.current?.click()} disabled={busy} className={`${compact ? 'flex-1 !px-1.5 text-xs' : ''} ${invalid ? 'border-red-500' : ''}`}>
+          {busy ? 'Procesando…' : compact ? '📷 Cámara' : value ? '📷 Tomar otra' : '📷 Tomar foto'}
         </Button>
+        {!busy && (
+          <Button onClick={() => galleryRef.current?.click()} className={`${compact ? 'flex-1 !px-1.5 text-xs' : ''} ${invalid ? 'border-red-500' : ''}`}>
+            {compact ? '🖼️ Galería' : value ? '🖼️ Elegir otra' : '🖼️ Elegir de galería'}
+          </Button>
+        )}
         {value && <Button variant="ghost" onClick={() => void remove()}>Quitar</Button>}
       </div>
       {error && <p className="mt-1 text-sm text-red-700">{error}</p>}

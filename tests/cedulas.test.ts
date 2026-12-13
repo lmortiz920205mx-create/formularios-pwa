@@ -62,3 +62,30 @@ test('cada parada tiene 4 fotos opcionales en vista reducida', async () => {
     }
   assert.equal(t.fields.find((x) => x.id === fotoParadaId(c.paradas.length + 1, 1)), undefined);
 });
+
+test('cédula en blanco: válida, paradas progresivas y cédula armada con lo capturado', async () => {
+  const { cedulaBlancoTemplate, cedulaDeRespuesta, desgloseCasillas, CEDULA_BLANCO_ID, isCedulaTemplate } = await import('../src/data/cedulas.ts');
+  const { isVisible } = await import('../src/lib/validation.ts');
+  const t = cedulaBlancoTemplate();
+  assert.ok(isCedulaTemplate(t.id));
+  assert.equal(hasTemplateErrors(validateTemplate(t.name, t.fields)), false);
+  const ids = t.fields.map((f) => f.id);
+  assert.equal(new Set(ids).size, ids.length);
+
+  const values: Record<string, unknown> = { parada_1_seccion: '1446', parada_1_tipos: 'b, c1', parada_2_seccion: '1450', parada_2_tipos: 'E1C1' };
+  const visibles = t.fields.filter((f) => isVisible(f, values as never)).map((f) => f.id);
+  assert.ok(visibles.includes('parada_2_tipos') && visibles.includes('parada_3_seccion'));
+  assert.ok(!visibles.includes('parada_3_tipos') && !visibles.includes('parada_4_seccion'));
+  // Lo oculto no se exige: falta el resultado de las paradas 1 y 2, pero no el de la 3.
+  const errs = validateValues(t.fields, values as never);
+  assert.ok(errs.parada_1 && errs.parada_2 && !errs.parada_3 && !errs.parada_3_tipos);
+
+  const c = cedulaDeRespuesta(CEDULA_BLANCO_ID, { ...values, no_recorrido: 31, fecha: '2027-02-10', municipio: '108 Minatitlán', vocalia: 'Vocal Secretario (VS)' } as never)!;
+  assert.equal(c.enBlanco, true);
+  assert.equal(c.paradas.length, 2);
+  assert.equal(c.paradas[0].tipos, 'B, C1');
+  assert.equal(c.totalCasillas, 4);
+  assert.equal(c.vocalia, 'VS');
+  assert.equal(c.fechaTexto, 'Miércoles 10 de febrero de 2027');
+  assert.deepEqual(desgloseCasillas(['B, C1, C2', 'MECVA', 'S1']), { B: 1, C: 2, E: 0, S: 1, MECVA: 1 });
+});

@@ -1,7 +1,7 @@
 import { db } from './db.ts';
 import { uid } from '../lib/id.ts';
 import { ANEXO2_DESCRIPTION, ANEXO2_ID, ANEXO2_NAME, anexo2Fields } from '../data/anexo2.ts';
-import { cedulaTemplates } from '../data/cedulas.ts';
+import { cedulaBlancoTemplate, cedulaTemplates } from '../data/cedulas.ts';
 import type { FormField, FormTemplate } from '../types.ts';
 
 export interface TemplateInput {
@@ -60,7 +60,7 @@ export const templatesRepo = {
    */
   async installCedulas({ upgrade = false } = {}): Promise<number> {
     let n = 0;
-    for (const t of cedulaTemplates()) {
+    for (const t of [cedulaBlancoTemplate(), ...cedulaTemplates()]) {
       const existing = await db.templates.get(t.id);
       if (existing && !upgrade) continue;
       await templatesRepo.save(t);

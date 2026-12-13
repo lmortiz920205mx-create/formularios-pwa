@@ -100,11 +100,16 @@ function validDate(s: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 
+/** Un campo con `showIf` solo aparece cuando el campo indicado tiene valor. */
+export function isVisible(f: FormField, values: FormValues): boolean {
+  return !f.showIf || !isEmpty(values[f.showIf]);
+}
+
 /** Devuelve un mapa `fieldId -> mensaje`. Vacío = válido. */
 export function validateValues(fields: FormField[], values: FormValues): FieldErrors {
   const errors: FieldErrors = {};
   for (const f of fields) {
-    if (f.type === 'section') continue;
+    if (f.type === 'section' || !isVisible(f, values)) continue;
     const v = values[f.id];
     if (isEmpty(v)) {
       if (f.required) errors[f.id] = 'Este campo es obligatorio.';

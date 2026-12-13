@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { submissionsRepo } from '../storage/submissionsRepo.ts';
 import { syncPending } from '../sync/syncEngine.ts';
 import { requestBackgroundSync } from '../sync/triggers.ts';
-import { coerceValues, qtyKey, validateValues, type FieldErrors } from '../lib/validation.ts';
+import { coerceValues, qtyKey, validateValues, isVisible, type FieldErrors } from '../lib/validation.ts';
 import { goBack, navigate } from '../lib/router.ts';
 import { errorMessage, formatDateTime } from '../lib/format.ts';
 import { FieldInput } from '../components/fields/FieldInput.tsx';
@@ -110,7 +110,7 @@ export function EditResponsePage({ submissionId }: { submissionId: string }) {
       {Object.keys(errors).length > 0 && <ErrorBox>Revisa los campos marcados antes de guardar.</ErrorBox>}
       {error && <ErrorBox>{error}</ErrorBox>}
 
-      {sub.fieldsSnapshot.map((f) => (
+      {sub.fieldsSnapshot.filter((f) => isVisible(f, values)).map((f) => (
         <FieldInput
           key={f.id}
           field={f}

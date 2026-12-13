@@ -37,7 +37,8 @@ function loadImage(blob: Blob): Promise<HTMLImageElement> {
 
 /**
  * Firma con el dedo/mouse, en tantos trazos como haga falta (levantar el dedo no la termina).
- * "Pantalla completa" amplía el área de firma a toda la pantalla (en horizontal si el teléfono lo permite).
+ * El lienzo solo existe tras tocar "Firmar", a pantalla completa (en horizontal si el teléfono lo permite):
+ * así, al desplazar el formulario con el dedo, no se firma por error.
  * Al terminar cada trazo se guarda la firma, recortada a lo dibujado, como PNG en IndexedDB.
  */
 export function SignaturePad({ id, ownerId, value, onChange, invalid, keepReplaced }: Props) {
@@ -49,11 +50,10 @@ export function SignaturePad({ id, ownerId, value, onChange, invalid, keepReplac
   const ownMedia = useRef(new Set<string>());
   const valueRef = useRef(value);
   valueRef.current = value;
-  /** true = se muestra el lienzo (firmando); false = se muestra la firma ya guardada. */
-  const [editing, setEditing] = useState(!value);
+  /** true = lienzo abierto a pantalla completa (firmando). */
   const [full, setFull] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { url } = useMediaUrl(editing ? undefined : value?.mediaId);
+  const { url } = useMediaUrl(full ? undefined : value?.mediaId);
 
   const grow = (x: number, y: number) => {
     const b = bounds.current;
@@ -76,7 +76,7 @@ export function SignaturePad({ id, ownerId, value, onChange, invalid, keepReplac
     const ctx = c.getContext('2d');
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.lineWidth = full ? 3.5 : 2.5;
+    ctx.lineWidth = 3.5;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.strokeStyle = '#0f172a';
@@ -98,9 +98,9 @@ export function SignaturePad({ id, ownerId, value, onChange, invalid, keepReplac
     dirty.current = true;
   };
 
-  // Al abrir el lienzo, al cambiar a/desde pantalla completa y al girar el teléfono.
+  // Al abrir el lienzo y al girar el teléfono.
   useEffect(() => {
-    if (!editing) return;
+    if (!full) return;
     void setup();
     let frame = 0;
     const onResize = () => {
@@ -112,7 +112,7 @@ export function SignaturePad({ id, ownerId, value, onChange, invalid, keepReplac
       cancelAnimationFrame(frame);
       window.removeEventListener('resize', onResize);
     };
-  }, [editing, full]);
+  }, [full]);
 
   // Si desde fuera se vacía el campo (p. ej. "Llenar otro" o "Descartar"), limpia el lienzo.
   useEffect(() => {
@@ -121,7 +121,6 @@ export function SignaturePad({ id, ownerId, value, onChange, invalid, keepReplac
     c?.getContext('2d')?.clearRect(0, 0, c.width, c.height);
     dirty.current = false;
     bounds.current = null;
-    setEditing(true);
   }, [value]);
 
   // En pantalla completa no se desplaza la página de fondo.
@@ -135,7 +134,6 @@ export function SignaturePad({ id, ownerId, value, onChange, invalid, keepReplac
   }, [full]);
 
   const openFull = async () => {
-    setEditing(true);
     setFull(true);
     // Mejor esfuerzo: pantalla completa real y horizontal (Android). Si el navegador no lo permite, queda la vista ampliada.
     try {
@@ -243,18 +241,13 @@ export function SignaturePad({ id, ownerId, value, onChange, invalid, keepReplac
     const current = valueRef.current;
     if (current) await removeMedia(current.mediaId);
     onChange(null);
-    setEditing(true);
   };
 
   const canvas = (
     <canvas
       ref={canvasRef}
       aria-label="Área para firmar"
-      className={
-        full
-          ? 'min-h-0 w-full flex-1 touch-none rounded-lg border-2 border-dashed border-slate-300 bg-white'
-          : `h-40 w-full touch-none rounded-lg border bg-white ${invalid ? 'border-red-500' : 'border-slate-300'}`
-      }
+      className="min-h-0 w-full flex-1 touch-none rounded-lg border-2 border-dashed border-slate-300 bg-white"
       onPointerDown={start}
       onPointerMove={move}
       onPointerUp={() => void end()}
@@ -264,7 +257,7 @@ export function SignaturePad({ id, ownerId, value, onChange, invalid, keepReplac
 
   return (
     <div id={id} tabIndex={-1}>
-      {full ? (
+      {full && (
         <div role="dialog" aria-modal="true" aria-label="Firma en pantalla completa" className="fixed inset-0 z-50 flex flex-col gap-2 bg-slate-100 p-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="flex-1 text-sm font-medium text-slate-700">
@@ -272,37 +265,33 @@ export function SignaturePad({ id, ownerId, value, onChange, invalid, keepReplac
               <span className="block text-xs font-normal text-slate-500 landscape:hidden">Gira el teléfono a lo horizontal para tener más espacio.</span>
             </span>
             <Button onClick={() => void clear()}>Borrar</Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                void closeFull();
-                if (valueRef.current) setEditing(false);
-              }}
-            >
+            <Button variant="primary" onClick={() => void closeFull()}>
               Listo
             </Button>
           </div>
           {canvas}
         </div>
-      ) : editing ? (
-        canvas
-      ) : (
-        <div className="rounded-lg border border-slate-300 bg-white p-2">
-          {url ? <img src={url} alt="Firma capturada" className="h-32 w-full object-contain" /> : <p className="py-10 text-center text-sm text-slate-500">Cargando firma…</p>}
-        </div>
       )}
+      {/* Fuera de la pantalla completa no hay lienzo: solo la firma guardada (o un recuadro vacío). */}
+      <div className={`rounded-lg border bg-white p-2 ${invalid && !value ? 'border-red-500' : 'border-slate-300'}`}>
+        {value ? (
+          url ? (
+            <img src={url} alt="Firma capturada" className="h-32 w-full object-contain" />
+          ) : (
+            <p className="py-10 text-center text-sm text-slate-500">Cargando firma…</p>
+          )
+        ) : (
+          <p className="py-8 text-center text-sm text-slate-400">Sin firma</p>
+        )}
+      </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <Button variant="primary" onClick={() => void openFull()}>
-          ⤢ Pantalla completa
+          ✍️ {value ? 'Volver a firmar' : 'Firmar'}
         </Button>
-        {editing ? (
-          <>
-            <Button onClick={() => void clear()}>Borrar</Button>
-            {value && <Button onClick={() => setEditing(false)}>Listo</Button>}
-            <span className="text-xs text-slate-500">{value ? 'Firma guardada; puedes seguir trazando.' : 'Puedes levantar el dedo y seguir firmando.'}</span>
-          </>
-        ) : (
-          <Button onClick={() => void clear()}>Volver a firmar</Button>
+        {value && (
+          <Button variant="ghost" onClick={() => void clear()}>
+            Quitar firma
+          </Button>
         )}
       </div>
       {error && <p className="mt-1 text-sm text-red-700">{error}</p>}

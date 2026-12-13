@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { ReactNode } from 'react';
 import { db } from '../storage/db.ts';
-import { cedulaFor, FOTOS_POR_PARADA, fotoParadaId, OTROS_INTEGRANTES, RESULTADOS } from '../data/cedulas.ts';
+import { cedulaDeRespuesta, FOTOS_POR_PARADA, fotoParadaId, OTROS_INTEGRANTES, RESULTADOS } from '../data/cedulas.ts';
 import { useMediaUrl } from '../hooks/useMediaUrl.ts';
 import { isMediaRef } from '../lib/validation.ts';
 import { goBack, navigate } from '../lib/router.ts';
@@ -43,7 +43,7 @@ function Header() {
 export function CedulaPrintPage({ submissionId }: { submissionId: string }) {
   const sub = useLiveQuery(() => db.submissions.get(submissionId).then((s) => s ?? null), [submissionId]);
   if (sub === undefined) return <Spinner label="Preparando cédula…" />;
-  const c = sub ? cedulaFor(sub.templateId) : undefined;
+  const c = sub ? cedulaDeRespuesta(sub.templateId, sub.values) : undefined;
   if (!sub || !c)
     return (
       <div className="p-6">
@@ -108,11 +108,11 @@ export function CedulaPrintPage({ submissionId }: { submissionId: string }) {
               {[
                 ['Municipio(s)', c.municipio],
                 ['Fecha', c.fechaTexto],
-                ['Hora de salida de la JDE', `${s('hora_salida')} hrs (programada ${c.salida})`],
-                ['Hora de conclusión', `${s('hora_conclusion')} hrs (estimada ${c.regreso})`],
+                ['Hora de salida de la JDE', `${s('hora_salida')} hrs${c.enBlanco ? '' : ` (programada ${c.salida})`}`],
+                ['Hora de conclusión', `${s('hora_conclusion')} hrs${c.enBlanco ? '' : ` (estimada ${c.regreso})`}`],
                 ['Técnica(o) responsable', integrantes[0].nombre],
                 ['Camioneta', s('camioneta')],
-                ['Ruta programada', `JDE → ${c.paradas.map((p, i) => `(${i + 1}) ${p.seccion} ${p.tipos}`).join(' → ')} → JDE`],
+                [c.enBlanco ? 'Ruta' : 'Ruta programada', `JDE → ${c.paradas.map((p, i) => `(${i + 1}) ${p.seccion} ${p.tipos}`).join(' → ')} → JDE`],
               ].map(([k, val]) => (
                 <tr key={k}>
                   <Th className="w-[34%]">{k}</Th>
@@ -160,8 +160,12 @@ export function CedulaPrintPage({ submissionId }: { submissionId: string }) {
                   <tr key={n} className="break-inside-avoid">
                     <Td className="text-center">
                       ({n}) {p.seccion}
-                      <br />
-                      <span className="text-[7pt] text-slate-600">prog. {p.llegada}</span>
+                      {!c.enBlanco && (
+                        <>
+                          <br />
+                          <span className="text-[7pt] text-slate-600">prog. {p.llegada}</span>
+                        </>
+                      )}
                     </Td>
                     <Td className="text-center">{p.tipos}</Td>
                     <Td>{p.ubicacion}</Td>
@@ -190,15 +194,21 @@ export function CedulaPrintPage({ submissionId }: { submissionId: string }) {
           {/* Las secciones 4 a 6 siguen a continuación (sin hoja nueva forzada) para no dejar espacios en blanco. */}
           <div className="break-inside-avoid">
             <H>4. CROQUIS O IMAGEN DE RUTA</H>
-            <img src={`${BASE}cedulas/croquis-${c.no}.jpg`} alt={`Croquis del recorrido ${c.no}`} className="mx-auto max-h-[70mm] border border-slate-300" />
+            {!c.enBlanco && (
+              <img src={`${BASE}cedulas/croquis-${c.no}.jpg`} alt={`Croquis del recorrido ${c.no}`} className="mx-auto max-h-[70mm] border border-slate-300" />
+            )}
           </div>
           <MediaImg values={v} id="foto_ruta" alt="Captura adicional de la ruta" className="mx-auto mt-2 max-h-[50mm] border border-slate-300" />
           <p className="mt-2">
-            <b>Distancia estimada:</b> <span className="underline">&nbsp;{c.km}&nbsp;</span> km
+            {!c.enBlanco && (
+              <>
+                <b>Distancia estimada:</b> <span className="underline">&nbsp;{c.km}&nbsp;</span> km{' '}
+              </>
+            )}
             {s('km_recorridos') && (
               <>
-                {' '}
-                · <b>Distancia real:</b> <span className="underline">&nbsp;{s('km_recorridos')}&nbsp;</span> km
+                {!c.enBlanco && '· '}
+                <b>Distancia {c.enBlanco ? 'recorrida' : 'real'}:</b> <span className="underline">&nbsp;{s('km_recorridos')}&nbsp;</span> km
               </>
             )}
           </p>

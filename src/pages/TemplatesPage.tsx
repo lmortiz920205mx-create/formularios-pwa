@@ -4,22 +4,24 @@ import { db } from '../storage/db.ts';
 import { templatesRepo } from '../storage/templatesRepo.ts';
 import { ANEXO2_ID } from '../data/anexo2.ts';
 import { CEDULAS } from '../data/cedulasData.ts';
-import { CEDULA_PREFIX, cedulaTemplateId, isCedulaTemplate } from '../data/cedulas.ts';
+import { CEDULA_BLANCO_ID, CEDULA_PREFIX, cedulaFor, cedulaTemplateId, isCedulaTemplate } from '../data/cedulas.ts';
 import { navigate } from '../lib/router.ts';
 import { errorMessage, formatDateTime } from '../lib/format.ts';
 import { Button, EmptyState, ErrorBox, Spinner } from '../components/ui.tsx';
 import { useIsAdmin } from '../hooks/useIsAdmin.ts';
+import { useTecnico, visibleParaTecnico } from '../lib/tecnico.ts';
 
 export function TemplatesPage() {
   // Primero los formularios generales (más recientes arriba); después las cédulas en orden de recorrido.
   const templates = useLiveQuery(async () => {
     const all = await db.templates.orderBy('updatedAt').reverse().toArray();
-    const recNo = (id: string) => Number(id.slice(CEDULA_PREFIX.length));
+    const recNo = (id: string) => Number(id.slice(CEDULA_PREFIX.length)) || 0; // la cédula en blanco va primero
     return [...all.filter((t) => !isCedulaTemplate(t.id)), ...all.filter((t) => isCedulaTemplate(t.id)).sort((a, b) => recNo(a.id) - recNo(b.id))];
   }, []);
   const draftIds = useLiveQuery(() => db.drafts.toCollection().primaryKeys(), [], [] as string[]);
   const [error, setError] = useState<string | null>(null);
   const admin = useIsAdmin();
+  const tecnico = useTecnico();
 
   const run = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -31,6 +33,8 @@ export function TemplatesPage() {
   };
 
   if (templates === undefined) return <Spinner label="Cargando formularios…" />;
+  const visibles = admin ? templates : templates.filter((t) => visibleParaTecnico(t.id, tecnico));
+  const misCedulas = visibles.filter((t) => cedulaFor(t.id)).length;
 
   return (
     <div className="space-y-4">
@@ -51,10 +55,20 @@ export function TemplatesPage() {
         </Button>
       )}
 
-      {admin && templates.length > 0 && CEDULAS.some((c) => !templates.some((t) => t.id === cedulaTemplateId(c.no))) && (
+      {admin && templates.length > 0 && [CEDULA_BLANCO_ID, ...CEDULAS.map((c) => cedulaTemplateId(c.no))].some((id) => !templates.some((t) => t.id === id)) && (
         <Button variant="ghost" onClick={() => void run(() => templatesRepo.installCedulas())}>
           Cargar cédulas de recorrido que faltan
         </Button>
+      )}
+
+      {tecnico && templates.length > 0 && (
+        <p className="text-sm text-slate-500">
+          {admin
+            ? 'Modo administrador: se muestran las cédulas de todos los técnicos.'
+            : misCedulas > 0
+              ? `${misCedulas} cédula${misCedulas === 1 ? '' : 's'} de recorrido de ${tecnico}.`
+              : `No hay cédulas programadas para ${tecnico}: usa la “Cédula de recorrido (en blanco)”.`}
+        </p>
       )}
 
       {templates.length === 0 ? (
@@ -80,7 +94,7 @@ export function TemplatesPage() {
         />
       ) : (
         <ul className="space-y-3">
-          {templates.map((t) => (
+          {visibles.map((t) => (
             <li key={t.id} className="card">
               <div className="flex items-start justify-between gap-2">
                 <div>

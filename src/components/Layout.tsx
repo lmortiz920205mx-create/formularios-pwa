@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { TecnicoSelect } from './TecnicoSelect.tsx';
+import { useTecnico } from '../lib/tecnico.ts';
 import { ConnectionBadge } from './ConnectionBadge.tsx';
 import { AdminButton } from './AdminButton.tsx';
 import { navigate } from '../lib/router.ts';
@@ -19,12 +21,27 @@ function NavLink({ to, active, children }: { to: string; active: boolean; childr
 
 export function Layout({ section, children }: { section: 'forms' | 'responses'; children: ReactNode }) {
   const { error } = useSyncCounts();
+  const tecnico = useTecnico();
+  const [cambiando, setCambiando] = useState(false);
+  const elegir = !tecnico || cambiando;
 
   return (
     <div className="mx-auto flex min-h-screen max-w-2xl flex-col">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="flex items-center justify-between gap-2 px-4 pb-1 pt-3">
-          <h1 className="text-lg font-bold text-blue-800">Formularios</h1>
+          <div className="min-w-0">
+            <h1 className="text-lg font-bold leading-tight text-blue-800">Formularios</h1>
+            {tecnico && (
+              <button
+                type="button"
+                onClick={() => setCambiando(true)}
+                className="block max-w-full truncate text-xs text-slate-600 underline decoration-dotted"
+                title="Cambiar de técnica(o)"
+              >
+                👤 {tecnico} · cambiar
+              </button>
+            )}
+          </div>
           <div className="flex items-center gap-3">
             <AdminButton />
             <ConnectionBadge />
@@ -40,7 +57,17 @@ export function Layout({ section, children }: { section: 'forms' | 'responses'; 
         </nav>
       </header>
 
-      <main className="flex-1 px-4 py-4">{children}</main>
+      <main className="flex-1 px-4 py-4">
+        {elegir ? (
+          <TecnicoSelect
+            actual={tecnico}
+            onCancel={tecnico ? () => setCambiando(false) : undefined}
+            onDone={() => setCambiando(false)}
+          />
+        ) : (
+          children
+        )}
+      </main>
     </div>
   );
 }

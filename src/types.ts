@@ -47,6 +47,8 @@ export interface FormField {
   compact?: boolean;
   /** Valor con el que inicia el campo en un formulario nuevo (texto, número u hora). Se puede cambiar al llenar. */
   defaultValue?: string | number;
+  /** Solo se muestra (y se valida) cuando el campo con este id tiene valor. */
+  showIf?: string;
 }
 
 export interface FormTemplate {
