@@ -8,7 +8,7 @@ import { CEDULAS, type CedulaParada, type CedulaRecorrido } from './cedulasData.
  * La cédula final se genera con el formato oficial en `#/cedula/<idRespuesta>` (imprimir / guardar PDF).
  */
 /** Súbela cuando cambien los campos o los datos: la app actualiza las plantillas ya instaladas. */
-export const CEDULAS_VERSION = 6;
+export const CEDULAS_VERSION = 7;
 export const CEDULA_PREFIX = 'cedula-rec-';
 export const cedulaTemplateId = (no: number) => `${CEDULA_PREFIX}${no}`;
 
@@ -53,7 +53,16 @@ export function desgloseCasillas(tipos: string[]): CedulaRecorrido['desglose'] {
 }
 
 export function cedulaDeRespuesta(templateId: string, values: FormValues): CedulaVista | undefined {
-  if (templateId !== CEDULA_BLANCO_ID) return cedulaFor(templateId);
+  if (templateId !== CEDULA_BLANCO_ID) {
+    const c = cedulaFor(templateId);
+    if (!c) return undefined;
+    // El domicilio programado se puede corregir en campo (p. ej. para agregar las manzanas seccionales).
+    const paradas = c.paradas.map((p, i) => {
+      const d = values[`parada_${i + 1}_domicilio`];
+      return typeof d === 'string' && d.trim() ? { ...p, domicilio: d.trim().toUpperCase() } : p;
+    });
+    return { ...c, paradas };
+  }
   const s = (id: string) => (values[id] === undefined || values[id] === null ? '' : String(values[id]).trim());
   const paradas: CedulaParada[] = [];
   for (let n = 1; n <= PARADAS_BLANCO && s(`parada_${n}_seccion`); n++)
@@ -187,7 +196,16 @@ export function cedulaFields(c: CedulaRecorrido): FormField[] {
         label: paradaLabel(c, i),
         required: true,
         options: RESULTADO_PARADA,
-        help: `${p.domicilio}${p.tipoLugar !== 'Sin horario' ? ` · ${p.tipoLugar} ${p.horario}` : ''}${p.fueraHorario ? ` · Atención: termina ${p.fueraHorario} min después de la salida de la escuela` : ''}`,
+        help: [p.tipoLugar !== 'Sin horario' ? `${p.tipoLugar} ${p.horario}` : '', p.fueraHorario ? `Atención: termina ${p.fueraHorario} min después de la salida de la escuela` : ''].filter(Boolean).join(' · ') || undefined,
+      },
+      {
+        id: `parada_${n}_domicilio`,
+        type: 'textarea',
+        label: `Domicilio (${p.seccion} ${p.tipos})`,
+        required: false,
+        maxLength: 400,
+        defaultValue: p.domicilio,
+        help: 'Prellenado con el domicilio programado. Corrígelo o agrega las manzanas seccionales cuando las tengas verificadas.',
       },
       { id: `parada_${n}_hora`, type: 'time', label: `Hora de llegada (${p.seccion} ${p.tipos})`, required: false, defaultValue: p.llegada, help: 'Programada; cámbiala por la hora real.' },
       { id: `parada_${n}_obs`, type: 'text', label: `Observaciones (${p.seccion} ${p.tipos})`, required: false, maxLength: 200 },

@@ -115,3 +115,16 @@ test('firmas obligatorias, firma por acompañante adicional, TOE y croquis en la
   assert.ok((croquis.maxSide ?? 0) > 1280);
   assert.equal(cedulaTemplates()[0].fields.find((x) => x.id === 'tecnico_nombre')!.defaultValue, 'Luis Jesús Méndez Ortiz');
 });
+
+test('cédula programada: domicilio editable (para agregar manzanas) y usado en la cédula', async () => {
+  const { cedulaDeRespuesta, cedulaTemplateId } = await import('../src/data/cedulas.ts');
+  const c = CEDULAS[0];
+  const t = cedulaTemplates()[0];
+  const campo = t.fields.find((f) => f.id === 'parada_1_domicilio')!;
+  assert.equal(campo.type, 'textarea');
+  assert.equal(campo.defaultValue, c.paradas[0].domicilio);
+  const v = cedulaDeRespuesta(cedulaTemplateId(c.no), { parada_1_domicilio: 'calle principal s/n, manzanas 12 y 13' })!;
+  assert.equal(v.paradas[0].domicilio, 'CALLE PRINCIPAL S/N, MANZANAS 12 Y 13');
+  assert.equal(v.paradas[1].domicilio, c.paradas[1].domicilio);
+  assert.equal(cedulaDeRespuesta(cedulaTemplateId(c.no), {})!.paradas[0].domicilio, c.paradas[0].domicilio);
+});

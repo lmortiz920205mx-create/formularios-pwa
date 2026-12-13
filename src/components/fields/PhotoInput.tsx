@@ -44,6 +44,8 @@ export function PhotoInput({ id, ownerId, value, onChange, invalid, keepReplaced
   const inputRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  /** Menú abierto para elegir entre cámara y galería. */
+  const [menu, setMenu] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { url, missing } = useMediaUrl(value?.mediaId);
 
@@ -73,8 +75,9 @@ export function PhotoInput({ id, ownerId, value, onChange, invalid, keepReplaced
   return (
     <div>
       <input
-        id={id}
         ref={inputRef}
+        tabIndex={-1}
+        aria-hidden
         type="file"
         accept="image/*"
         capture="environment"
@@ -88,17 +91,53 @@ export function PhotoInput({ id, ownerId, value, onChange, invalid, keepReplaced
           {url ? <img src={url} alt="Foto adjunta" className={`${compact ? "h-28 object-cover" : "max-h-64 object-contain"} w-full`} /> : <p className="p-6 text-center text-sm text-slate-500">{missing ? 'La foto ya no está disponible.' : 'Cargando…'}</p>}
         </div>
       )}
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={() => inputRef.current?.click()} disabled={busy} className={`${compact ? 'flex-1 !px-1.5 text-xs' : ''} ${invalid ? 'border-red-500' : ''}`}>
-          {busy ? 'Procesando…' : compact ? '📷 Cámara' : value ? '📷 Tomar otra' : '📷 Tomar foto'}
-        </Button>
-        {!busy && (
-          <Button onClick={() => galleryRef.current?.click()} className={`${compact ? 'flex-1 !px-1.5 text-xs' : ''} ${invalid ? 'border-red-500' : ''}`}>
-            {compact ? '🖼️ Galería' : value ? '🖼️ Elegir otra' : '🖼️ Elegir de galería'}
+      {/* Un solo botón: al tocarlo pregunta si se toma la foto con la cámara o se elige de la galería. */}
+      {menu && !busy ? (
+        <div role="menu" aria-label="Agregar foto" className="flex flex-wrap gap-2 rounded-lg border border-blue-200 bg-blue-50 p-2">
+          <Button
+            role="menuitem"
+            variant="primary"
+            className={compact ? 'flex-1 !px-1.5 text-xs' : ''}
+            onClick={() => {
+              setMenu(false);
+              inputRef.current?.click();
+            }}
+          >
+            📷 Cámara
           </Button>
-        )}
-        {value && <Button variant="ghost" onClick={() => void remove()}>Quitar</Button>}
-      </div>
+          <Button
+            role="menuitem"
+            variant="primary"
+            className={compact ? 'flex-1 !px-1.5 text-xs' : ''}
+            onClick={() => {
+              setMenu(false);
+              galleryRef.current?.click();
+            }}
+          >
+            🖼️ Galería
+          </Button>
+          <Button variant="ghost" className={compact ? 'w-full !px-1.5 text-xs' : ''} onClick={() => setMenu(false)}>
+            Cancelar
+          </Button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            id={id}
+            aria-haspopup="menu"
+            onClick={() => setMenu(true)}
+            disabled={busy}
+            className={`${compact ? 'flex-1 !px-1.5 text-xs' : ''} ${invalid ? 'border-red-500' : ''}`}
+          >
+            {busy ? 'Procesando…' : value ? (compact ? '📷 Cambiar' : '📷 Cambiar foto') : compact ? '📷 Foto' : '📷 Agregar foto'}
+          </Button>
+          {value && !busy && (
+            <Button variant="ghost" className={compact ? '!px-1.5 text-xs' : ''} onClick={() => void remove()}>
+              Quitar
+            </Button>
+          )}
+        </div>
+      )}
       {error && <p className="mt-1 text-sm text-red-700">{error}</p>}
     </div>
   );
