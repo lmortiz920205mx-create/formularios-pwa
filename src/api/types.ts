@@ -43,6 +43,8 @@ export interface SubmissionPayload {
   columnas?: Columna[];
   /** Técnico que capturó la respuesta en el teléfono. */
   tecnico?: string;
+  /** Carpeta de sus fotos en Drive: el recorrido ("Recorrido 10 · Las Choapas · 2027-01-22") o el formulario. */
+  grupo?: string;
 }
 
 export interface Columna {

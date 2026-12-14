@@ -107,7 +107,15 @@ async function buildPayload(sub: Submission): Promise<SubmissionPayload> {
     files,
     columnas: columnas(sub),
     ...(sub.tecnico ? { tecnico: sub.tecnico } : {}),
+    grupo: grupoDeFotos(sub),
   };
+}
+
+/** Carpeta de las fotos de una respuesta: su recorrido en las cédulas; el nombre del formulario en las demás. */
+export function grupoDeFotos(sub: Pick<Submission, 'templateId' | 'templateName' | 'values'>): string {
+  const c = cedulaDeRespuesta(sub.templateId, sub.values);
+  if (!c?.no) return sub.templateName;
+  return ['Recorrido ' + c.no, c.municipio, c.fecha].filter(Boolean).join(' · ');
 }
 
 /**

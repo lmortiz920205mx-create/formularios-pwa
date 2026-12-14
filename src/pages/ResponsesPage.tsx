@@ -11,6 +11,8 @@ import { ANEXO2_ID } from '../data/anexo2.ts';
 import { isCedulaTemplate } from '../data/cedulas.ts';
 import { respuestaDelTecnico, useTecnico } from '../lib/tecnico.ts';
 import { EN_LINEA, SHEETS_HOJA } from '../config.ts';
+import { RespuestasNube } from '../components/RespuestasNube.tsx';
+import { borrarDeNube } from '../lib/sesion.ts';
 import { anexo2CsvFilename, buildAnexo2Csv } from '../lib/anexo2Csv.ts';
 import { downloadText } from '../lib/download.ts';
 import { errorMessage, formatDateTime } from '../lib/format.ts';
@@ -158,6 +160,8 @@ export function ResponsesPage() {
         {error && <ErrorBox>{error}</ErrorBox>}
       </div>
 
+      {admin && EN_LINEA && <RespuestasNube />}
+
       <div role="tablist" className="flex gap-1 overflow-x-auto">
         {FILTERS.map((f) => (
           <button
@@ -218,6 +222,17 @@ export function ResponsesPage() {
                   <Button
                     variant="ghost"
                     onClick={() => {
+                      // Ya está en la hoja: se borra de la nube (fila y fotos) y de este teléfono.
+                      if (EN_LINEA && s.serverId) {
+                        const ok = confirm(
+                          'Se borrará de la nube (su fila en la hoja de Google y sus fotos en Drive) y de este teléfono. No se puede deshacer desde la app.\n\n¿Borrar?',
+                        );
+                        if (ok)
+                          void borrarDeNube(s.id)
+                            .then(({ fotos }) => setResult(`Respuesta borrada de la nube${fotos ? ` junto con ${fotos} foto${fotos === 1 ? '' : 's'}` : ''} y del teléfono.`))
+                            .catch((e) => setError(navigator.onLine ? errorMessage(e) : 'Sin internet: no se borró nada. Inténtalo con conexión.'));
+                        return;
+                      }
                       const msg =
                         s.status === 'synced'
                           ? '¿Borrar esta respuesta del dispositivo?'

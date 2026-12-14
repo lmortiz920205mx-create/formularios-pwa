@@ -3,11 +3,23 @@
 Con esto, las respuestas de los técnicos se suben solas a una hoja de cálculo de Google:
 
 - hay una pestaña por formulario y una fila por respuesta;
-- las fotos se guardan en Drive en una carpeta por casilla (por ejemplo `Cédula de recorrido 10 … / Sección 1441 B`), y la fila trae su enlace;
+- todo queda en **una sola carpeta de Drive**, **Formularios PWA – 14 JDE**, con la hoja de cálculo dentro y las fotos ordenadas por recorrido y sección:
+  ```
+  Formularios PWA – 14 JDE/
+    (la hoja de cálculo)
+    Fotos/
+      Recorrido 10 · 063 Las Choapas · 2027-01-22/
+        Sección 1441 B/
+        Sección 1442 E1/
+        Otras fotos/        (croquis y fotos sin casilla)
+      Anexo 2 …/
+        Sección 2001 …/
+  ```
+  Para que otra persona vea todo, comparte solo esa carpeta, con permiso de **Lector**. La fila de cada respuesta trae el enlace de cada foto;
 - las firmas **no** se suben a Drive: se quedan en el teléfono y en la cédula PDF; la hoja solo dice "Firmada";
 - cada técnico entra a la app con su propia contraseña.
 
-El administrador ve todo en la hoja (o desde la app: **Respuestas → "Ver todas las respuestas"**).
+El administrador ve todo en la hoja (o desde la app: **Respuestas → "Ver todas las respuestas"**) y puede borrar respuestas desde la app.
 
 Se hace una sola vez y tarda unos 15 minutos. Usa la cuenta de Google que será dueña de los datos: la hoja, la carpeta de Drive y el script quedan en esa cuenta.
 
@@ -24,7 +36,7 @@ Se hace una sola vez y tarda unos 15 minutos. Usa la cuenta de Google que será 
 2. Ejecuta **Formularios PWA → 1. Preparar hojas**.
    - Google pide autorizar el script: **Revisar permisos**, elige tu cuenta, luego **Configuración avanzada → Ir a Formularios PWA (no seguro) → Permitir**.
    - El aviso de "no seguro" sale porque el script es tuyo y no está publicado en la tienda de Google.
-   - Se crean las pestañas **Usuarios** (con los 4 TOE y el Administrador) y **Registro**, y la carpeta de Drive **Formularios PWA (archivos)**.
+   - Se crean las pestañas **Usuarios** (con los 4 TOE y el Administrador), **Registro** y una oculta **Borradas**, y la carpeta de Drive **Formularios PWA – 14 JDE**; la hoja se mueve dentro de esa carpeta.
 3. Ejecuta **Formularios PWA → 2. Asignar contraseña** una vez por cada persona.
    - Escribe el nombre tal como aparece en la pestaña **Usuarios** y luego su contraseña (mínimo 6 caracteres).
    - Entrega cada contraseña en privado.
@@ -59,6 +71,7 @@ Al publicar de nuevo la app:
 - **Técnico:** entra una vez con su contraseña (necesita internet esa vez). La sesión dura 30 días y funciona sin conexión; al vencer, vuelve a pedir la contraseña.
 - **Cerrar sesión:** botón **Cerrar sesión** junto al nombre, arriba. Lo que no se haya subido se queda en el teléfono y se sube cuando ese técnico vuelva a entrar.
 - **Administrador:** en la app elige **🔑 Administrador** y entra con la contraseña asignada en la hoja. Ve todos los formularios y respuestas, y puede crear o borrar formularios. (El PIN de administrador anterior ya no se usa.)
+- **Borrar una respuesta (solo Administrador):** en la app, **Respuestas → ☁️ Respuestas en la nube** muestra todas las de todos los técnicos; **Borrar** quita su fila de la hoja y del Registro y manda sus fotos a la papelera de Drive. El botón **Borrar** de una respuesta guardada en el teléfono hace lo mismo y además la quita del teléfono. Necesita internet. Las fotos se pueden recuperar desde la papelera de Drive durante 30 días. Una respuesta borrada no vuelve a subirse aunque algún teléfono la reenvíe (queda anotada en la pestaña oculta **Borradas**).
 - **Dar de baja a alguien:** en la pestaña **Usuarios**, escribe `NO` en la columna **Activo**. Su sesión deja de funcionar de inmediato.
 - **Técnico nuevo:** menú **Formularios PWA → Agregar usuario**, asígnale contraseña y pide que se agregue su perfil en la app.
 - **Ediciones:** si un técnico edita una respuesta ya enviada, su fila se reemplaza y sus fotos anteriores pasan a la papelera de Drive, sustituidas por las nuevas.

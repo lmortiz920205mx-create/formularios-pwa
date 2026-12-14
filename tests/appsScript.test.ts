@@ -27,6 +27,10 @@ class FakeSheet {
   }
   setFrozenRows() {}
   hideColumns() {}
+  hideSheet() {}
+  deleteRow(n: number) {
+    this.rows.splice(n - 1, 1);
+  }
   getRange(a: number | string, c = 1, nr = 1, nc = 1) {
     if (typeof a === 'string') return { setFontWeight: () => undefined };
     const r0 = a - 1;
@@ -54,38 +58,55 @@ function entorno() {
   const sheets = new Map<string, FakeSheet>();
   const props = new Map<string, string>();
   const cache = new Map<string, string>();
-  const files: { name: string; bytes: number[]; folder: string; folderId: string; trashed?: boolean }[] = [];
-  const folders = new Map<string, { id: string; name: string; children: Map<string, string> }>();
+  type Archivo = { id: string; name: string; bytes: number[]; folder: string; folderId: string; trashed?: boolean };
+  const files: Archivo[] = [];
+  const folders = new Map<string, { id: string; name: string; children: Map<string, string>; trashed?: boolean }>();
+  const drive = { hojaEn: '' };
+  const iter = <T,>(lista: T[]) => {
+    let i = 0;
+    return { hasNext: () => i < lista.length, next: () => lista[i++] };
+  };
+  const fileApi = (x: Archivo) => ({ getId: () => x.id, getName: () => x.name, getUrl: () => `https://drive/file/${x.id}`, setTrashed: (t: boolean) => (x.trashed = t) });
   const mkFolder = (name: string) => {
     const id = `f${folders.size}`;
     folders.set(id, { id, name, children: new Map() });
     return folderApi(id);
   };
-  const folderApi = (id: string): unknown => {
+  const folderApi = (id: string): Record<string, (...a: never[]) => unknown> => {
     const f = folders.get(id)!;
     return {
       getId: () => id,
       getUrl: () => `https://drive/${id}`,
-      getFoldersByName: (n: string) => {
-        const child = f.children.get(n);
-        let done = !child;
-        return { hasNext: () => !done, next: () => ((done = true), folderApi(child!)) };
-      },
+      getName: () => f.name,
+      setName: (n: string) => (f.name = n),
+      isTrashed: () => Boolean(f.trashed),
+      setTrashed: (t: boolean) => (f.trashed = t),
+      getFoldersByName: (n: string) => iter(f.children.has(n) ? [folderApi(f.children.get(n)!)] : []),
       createFolder: (n: string) => {
-        const c = mkFolder(n) as { getId(): string };
-        f.children.set(n, c.getId());
+        const c = mkFolder(n);
+        f.children.set(n, c.getId() as string);
         return c;
       },
-      getFiles: () => {
-        const lista = files.filter((x) => x.folderId === id && !x.trashed);
-        let i = 0;
-        return { hasNext: () => i < lista.length, next: () => ((x) => ({ getName: () => x.name, setTrashed: (t: boolean) => (x.trashed = t) }))(lista[i++]) };
-      },
+      getFiles: () => iter(files.filter((x) => x.folderId === id && !x.trashed).map(fileApi)),
       createFile: (blob: { name: string; bytes: number[] }) => {
-        files.push({ name: blob.name, bytes: blob.bytes, folder: f.name, folderId: id });
-        return { getUrl: () => `https://drive/file/${files.length}` };
+        const x = { id: `file${files.length + 1}`, name: blob.name, bytes: blob.bytes, folder: f.name, folderId: id };
+        files.push(x);
+        return fileApi(x);
       },
     };
+  };
+  const contiene = (q: string) => /title contains "([^"]+)"/.exec(q)?.[1] ?? '\u0000';
+  const DriveApp = {
+    createFolder: mkFolder,
+    getFolderById: folderApi,
+    getFileById: (id: string) => {
+      if (id === 'HOJA') return { moveTo: (c: { getId(): string }) => (drive.hojaEn = c.getId()) };
+      const x = files.find((y) => y.id === id);
+      if (!x) throw new Error('no existe');
+      return fileApi(x);
+    },
+    searchFiles: (q: string) => iter(files.filter((x) => !x.trashed && x.name.includes(contiene(q))).map(fileApi)),
+    searchFolders: (q: string) => iter([...folders.values()].filter((d) => !d.trashed && d.name.includes(contiene(q))).map((d) => folderApi(d.id))),
   };
   const signed = (buf: Buffer) => [...buf].map((b) => (b > 127 ? b - 256 : b));
   const bytesOf = (d: unknown) => (typeof d === 'string' ? Buffer.from(d, 'utf8') : Buffer.from((d as number[]).map((b) => b & 0xff)));
@@ -93,6 +114,7 @@ function entorno() {
   const ctx = {
     SpreadsheetApp: {
       getActive: () => ({
+        getId: () => 'HOJA',
         getSheetByName: (n: string) => sheets.get(n) ?? null,
         insertSheet: (n: string) => {
           const s = new FakeSheet(n);
@@ -102,10 +124,10 @@ function entorno() {
       }),
       getUi: () => ui,
     },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: (k: string) => props.get(k) ?? null, setProperty: (k: string, v: string) => props.set(k, v) }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (k: string) => props.get(k) ?? null, setProperty: (k: string, v: string) => props.set(k, v), deleteProperty: (k: string) => props.delete(k) }) },
     CacheService: { getScriptCache: () => ({ get: (k: string) => cache.get(k) ?? null, put: (k: string, v: string) => cache.set(k, v), remove: (k: string) => cache.delete(k) }) },
     LockService: { getScriptLock: () => ({ waitLock: () => undefined, releaseLock: () => undefined }) },
-    DriveApp: { createFolder: mkFolder, getFolderById: folderApi },
+    DriveApp,
     ContentService: { createTextOutput: (t: string) => ({ setMimeType: () => ({ text: t }) }), MimeType: { JSON: 'json' } },
     Utilities: {
       DigestAlgorithm: { SHA_256: 'sha256' },
@@ -132,7 +154,7 @@ function entorno() {
     u.rows[fila][3] = sal;
   };
   g.prepararHojas();
-  return { g, post, sheets, files, asignar };
+  return { g, post, sheets, files, folders, drive, asignar };
 }
 
 const payload = (id: string, revision = 0, extra: Record<string, unknown> = {}) => ({
@@ -222,4 +244,50 @@ test('Apps Script: bloquea tras 5 intentos fallidos y rechaza usuarios dados de 
   const u = sheets.get('Usuarios')!;
   u.rows[u.rows.findIndex((r) => r[0] === 'Ernesto de Jesús Lara Ramos')][4] = 'NO';
   assert.equal(post({ accion: 'enviar', token: ses.token, payload: payload('b1') }).status, 403);
+});
+
+test('Apps Script: todo en una carpeta (hoja + Fotos/recorrido/sección) y el administrador borra respuesta, fila y fotos', () => {
+  const { post, sheets, files, folders, drive, asignar } = entorno();
+  // La hoja se mueve a la carpeta raíz, junto a las fotos.
+  const raiz = [...folders.values()].find((f) => f.name === 'Formularios PWA – 14 JDE')!;
+  assert.ok(raiz);
+  assert.equal(drive.hojaEn, raiz.id);
+
+  asignar('Derian Eli Luna Mariano', 'secreta1');
+  asignar('Administrador', 'admin123');
+  const toe = post({ accion: 'login', nombre: 'Derian Eli Luna Mariano', password: 'secreta1' });
+  const adm = post({ accion: 'login', nombre: 'Administrador', password: 'admin123' });
+  assert.equal(adm.rol, 'admin');
+
+  const foto = (mediaId: string, carpeta: string) => ({ mediaId, filename: `${mediaId}.jpeg`, mime: 'image/jpeg', tipo: 'photo', carpeta, base64: Buffer.from(mediaId).toString('base64') });
+  const p1 = { ...payload('11111111-aaaa'), grupo: 'Recorrido 41 · Minatitlán · 2027-02-12' };
+  post({ accion: 'enviar', token: toe.token, payload: p1, files: [foto('m2', 'Sección 2001 B'), foto('m3', 'Sección 2002 C1')] });
+  post({ accion: 'enviar', token: toe.token, payload: { ...payload('22222222-bbbb'), grupo: 'Recorrido 42' }, files: [foto('m2', 'Sección 3001 B')] });
+  assert.deepEqual(files.map((f) => f.folder), ['Sección 2001 B', 'Sección 2002 C1', 'Sección 3001 B']);
+  const grupo = [...folders.values()].find((f) => f.name === 'Recorrido 41 · Minatitlán · 2027-02-12')!;
+  const fotosDir = [...folders.values()].find((f) => f.name === 'Fotos')!;
+  assert.equal(fotosDir.children.get(grupo.name), grupo.id);
+  assert.equal(raiz.children.get('Fotos'), fotosDir.id);
+
+  // Solo el administrador lista y borra.
+  assert.equal(post({ accion: 'listar', token: toe.token }).status, 403);
+  assert.equal(post({ accion: 'borrar', token: toe.token, id: '11111111-aaaa' }).status, 403);
+  const lista = post({ accion: 'listar', token: adm.token });
+  assert.deepEqual(lista.respuestas.map((r: { id: string; tecnico: string }) => [r.id, r.tecnico]), [
+    ['11111111-aaaa', 'Derian Eli Luna Mariano'],
+    ['22222222-bbbb', 'Derian Eli Luna Mariano'],
+  ]);
+
+  const r = post({ accion: 'borrar', token: adm.token, id: '11111111-aaaa' });
+  assert.equal(r.ok, true);
+  assert.equal(r.fotos, 2);
+  assert.deepEqual(files.map((f) => Boolean(f.trashed)), [true, true, false]);
+  const hoja = sheets.get('Cédula de recorrido 6 · Las Choapas · 19 01 2027')!;
+  assert.deepEqual(hoja.rows.slice(1).map((x) => x[0]), ['22222222-bbbb']);
+  assert.deepEqual(sheets.get('Registro')!.rows.slice(1).map((x) => x[0]), ['22222222-bbbb']);
+
+  // Si un teléfono la reenvía, no reaparece.
+  assert.equal(post({ accion: 'enviar', token: toe.token, payload: { ...p1, revision: 3 }, files: [foto('m9', 'Sección 2001 B')] }).borrada, true);
+  assert.equal(sheets.get('Registro')!.rows.length, 2);
+  assert.equal(files.length, 3);
 });

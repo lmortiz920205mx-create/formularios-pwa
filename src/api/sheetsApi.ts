@@ -112,3 +112,26 @@ export function createSheetsApi(url: string, getSesion: () => Promise<Sesion | n
     },
   };
 }
+
+/** Respuesta registrada en la hoja (lista del administrador). */
+export interface RespuestaNube {
+  id: string;
+  revision: number;
+  tecnico: string;
+  formulario: string;
+  capturada: number;
+  recibida: number;
+  carpeta: string;
+}
+
+/** Solo administrador: todas las respuestas que hay en la hoja. */
+export async function listarRespuestas(url: string, token: string, fetchImpl?: typeof fetch): Promise<RespuestaNube[]> {
+  const r = await post(url, { accion: 'listar', token }, fetchImpl);
+  return (r.respuestas as RespuestaNube[]) ?? [];
+}
+
+/** Solo administrador: borra la respuesta de la hoja (fila y registro) y manda sus fotos a la papelera de Drive. */
+export async function borrarRespuesta(url: string, token: string, id: string, fetchImpl?: typeof fetch): Promise<{ borrada: boolean; fotos: number }> {
+  const r = await post(url, { accion: 'borrar', token, id }, fetchImpl);
+  return { borrada: Boolean(r.borrada), fotos: Number(r.fotos) || 0 };
+}
