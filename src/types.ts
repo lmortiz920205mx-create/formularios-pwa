@@ -102,6 +102,8 @@ export interface Submission {
   /** Copia de los campos al momento de enviar, para poder mostrar la respuesta aunque la plantilla cambie o se borre. */
   fieldsSnapshot: FormField[];
   values: FormValues;
+  /** Técnica(o) que capturó la respuesta (perfil elegido en el teléfono). */
+  tecnico?: string;
   createdAt: number;
   updatedAt: number;
   status: SyncStatus;

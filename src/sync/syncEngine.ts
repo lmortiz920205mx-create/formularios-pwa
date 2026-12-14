@@ -2,10 +2,11 @@
  * Motor de sincronización. NO usa `window` ni React: corre igual en la página y en el
  * Service Worker (evento `sync`), por eso toda la coordinación pasa por IndexedDB y un candado.
  */
-import { api, ApiError, NetworkError, type SubmissionPayload, type UploadFile } from '../api/index.ts';
+import { api, ApiError, NetworkError, type Columna, type SubmissionPayload, type UploadFile } from '../api/index.ts';
 import { db } from '../storage/db.ts';
 import { submissionsRepo } from '../storage/submissionsRepo.ts';
-import { isMediaRef } from '../lib/validation.ts';
+import { isMediaRef, isVisible } from '../lib/validation.ts';
+import { valueText } from '../lib/submissionText.ts';
 import type { Submission } from '../types.ts';
 
 export interface SyncResult {
@@ -92,5 +93,23 @@ async function buildPayload(sub: Submission): Promise<SubmissionPayload> {
     ...(sub.editedAt ? { editedAt: sub.editedAt } : {}),
     values: sub.values as Record<string, unknown>,
     files,
+    columnas: columnas(sub),
   };
+}
+
+/** Texto de cada campo, en orden, para las columnas de la hoja de cálculo. */
+function columnas(sub: Submission): Columna[] {
+  const out: Columna[] = [];
+  const vistos = new Set<string>();
+  for (const f of sub.fieldsSnapshot) {
+    // Sin secciones ni campos ocultos (p. ej. paradas no usadas de la cédula en blanco).
+    if (f.type === 'section' || !isVisible(f, sub.values)) continue;
+    // La hoja ubica cada dato por el título de su columna: los títulos repetidos se distinguen con el id.
+    const label = vistos.has(f.label) ? `${f.label} (${f.id})` : f.label;
+    vistos.add(label);
+    const v = sub.values[f.id];
+    if (f.type === 'photo' || f.type === 'signature') out.push({ id: f.id, label, ...(isMediaRef(v) ? { mediaId: v.mediaId } : { texto: '' }) });
+    else out.push({ id: f.id, label, texto: valueText(f, sub.values).replace(/^—$/, '') });
+  }
+  return out;
 }

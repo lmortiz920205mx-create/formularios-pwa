@@ -9,6 +9,8 @@ import { useSyncCounts } from '../hooks/useSyncCounts.ts';
 import { useMediaUrl } from '../hooks/useMediaUrl.ts';
 import { ANEXO2_ID } from '../data/anexo2.ts';
 import { isCedulaTemplate } from '../data/cedulas.ts';
+import { respuestaDelTecnico, useTecnico } from '../lib/tecnico.ts';
+import { EN_LINEA, SHEETS_HOJA } from '../config.ts';
 import { anexo2CsvFilename, buildAnexo2Csv } from '../lib/anexo2Csv.ts';
 import { downloadText } from '../lib/download.ts';
 import { errorMessage, formatDateTime } from '../lib/format.ts';
@@ -61,11 +63,12 @@ export function ResponsesPage() {
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const admin = useIsAdmin();
+  const tecnico = useTecnico();
 
   const rows = useLiveQuery(async () => {
-    const all = await db.submissions.orderBy('createdAt').reverse().toArray();
+    const all = (await db.submissions.orderBy('createdAt').reverse().toArray()).filter((s) => admin || respuestaDelTecnico(s.tecnico, tecnico));
     return filter === 'all' ? all : all.filter((s) => s.status === filter);
-  }, [filter]);
+  }, [filter, admin, tecnico]);
 
   const describe = (r: SyncResult) => {
     if (r.skipped) return 'Ya hay una sincronización en curso.';
@@ -141,7 +144,15 @@ export function ResponsesPage() {
         </div>
         {!online && toUpload > 0 && <Notice>Sin conexión: puedes seguir llenando formularios; todo se enviará al volver internet.</Notice>}
         {usingMockApi && (
-          <p className="text-xs text-slate-400">Modo demostración: se usa un servidor simulado local (configura VITE_API_URL para uno real).</p>
+          <p className="text-xs text-slate-400">Modo demostración: las respuestas no salen del teléfono (aún no está conectada la hoja de Google).</p>
+        )}
+        {EN_LINEA && !usingMockApi && (
+          <p className="text-xs text-slate-500">“Sincronizada” = ya está en la hoja de Google del administrador, con sus fotos y firmas en Drive.</p>
+        )}
+        {admin && SHEETS_HOJA && (
+          <a href={SHEETS_HOJA} target="_blank" rel="noopener noreferrer" className="inline-block text-sm font-medium text-blue-800 underline">
+            📊 Ver todas las respuestas de todos los técnicos (hoja de Google)
+          </a>
         )}
         {result && <Notice>{result}</Notice>}
         {error && <ErrorBox>{error}</ErrorBox>}

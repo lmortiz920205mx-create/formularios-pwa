@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { CEDULAS } from '../data/cedulasData.ts';
 import { cedulaFor } from '../data/cedulas.ts';
+import { TOES } from '../data/tecnicos.ts';
 
 /**
  * Técnica(o) que usa este teléfono. Se elige al abrir la app por primera vez y queda guardado;
@@ -10,8 +11,8 @@ import { cedulaFor } from '../data/cedulas.ts';
 const KEY = 'tecnico';
 const EVENT = 'tecnico-change';
 
-/** Técnicos que ya tienen recorridos programados en la app (los demás escriben su nombre). */
-export const TECNICOS_PROGRAMADOS = [...new Set(CEDULAS.map((c) => c.tecnico))];
+/** Perfiles para elegir: los TOE de la junta y cualquier otro técnico con recorridos programados. */
+export const TECNICOS = [...new Set([...TOES, ...CEDULAS.map((c) => c.tecnico)])];
 
 export function getTecnico(): string | null {
   try {
@@ -51,6 +52,11 @@ export function mismoTecnico(elegido: string, programado: string): boolean {
   const a = norm(elegido);
   const b = norm(programado);
   return a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `);
+}
+
+/** Respuesta visible para el técnico elegido: la suya, o una sin técnico (anterior a los perfiles). */
+export function respuestaDelTecnico(tecnicoRespuesta: string | undefined, tecnico: string | null): boolean {
+  return !tecnicoRespuesta || (tecnico !== null && mismoTecnico(tecnico, tecnicoRespuesta));
 }
 
 /** Las cédulas programadas se muestran solo a su técnico; el resto de formularios, a todos. */

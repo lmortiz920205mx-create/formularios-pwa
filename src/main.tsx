@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { db } from './storage/db.ts';
 import { ANEXO2_VERSION } from './data/anexo2.ts';
+import { SHEETS_URL } from './config.ts';
+import { submissionsRepo } from './storage/submissionsRepo.ts';
 import { CEDULAS_VERSION } from './data/cedulas.ts';
 import { templatesRepo } from './storage/templatesRepo.ts';
 import { errorMessage } from './lib/format.ts';
@@ -51,6 +53,18 @@ async function boot() {
     }
   } catch {
     /* no es crítico: queda el botón "Cargar cédulas de recorrido" */
+  }
+
+  // Primera vez con un servidor real (o si cambia su dirección): se vuelve a subir todo lo del teléfono.
+  try {
+    const servidor = SHEETS_URL || 'simulado';
+    const anterior = localStorage.getItem('servidor-sync');
+    if (anterior !== servidor) {
+      if (servidor !== 'simulado') await submissionsRepo.requeueAll();
+      localStorage.setItem('servidor-sync', servidor);
+    }
+  } catch {
+    /* no es crítico: se puede reenviar con "Sincronizar ahora" */
   }
 
   // Pide almacenamiento persistente para que el navegador no borre los datos por falta de espacio.

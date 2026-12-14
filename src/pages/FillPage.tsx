@@ -143,7 +143,7 @@ export function FillPage({ templateId }: { templateId: string }) {
       // Tiempo límite: si IndexedDB se bloquea (p. ej. otra pestaña con una versión vieja abierta)
       // se avisa en vez de quedarse en "Guardando…" para siempre.
       const saved = await Promise.race([
-        submissionsRepo.create(template, valuesRef.current), // cola local, sin red
+        submissionsRepo.create(template, valuesRef.current, getTecnico()), // cola local, sin red
         new Promise<never>((_, reject) =>
           setTimeout(() => reject(new Error('Tiempo agotado al guardar. Cierra otras pestañas o ventanas de la app y vuelve a intentar.')), 15_000),
         ),

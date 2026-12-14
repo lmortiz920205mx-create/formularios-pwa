@@ -10,12 +10,19 @@ export interface MockServerRecord {
   payload: unknown;
 }
 
+/** Ajuste guardado por clave (p. ej. la sesión iniciada con el servidor). */
+export interface Ajuste {
+  clave: string;
+  valor: unknown;
+}
+
 export class AppDB extends Dexie {
   templates!: Table<FormTemplate, string>;
   drafts!: Table<Draft, string>;
   submissions!: Table<Submission, string>;
   media!: Table<MediaRecord, string>;
   mockServer!: Table<MockServerRecord, string>;
+  ajustes!: Table<Ajuste, string>;
 
   constructor() {
     super('formularios-offline');
@@ -27,6 +34,8 @@ export class AppDB extends Dexie {
       media: 'id, ownerId',
       mockServer: 'id',
     });
+    // v2: ajustes (sesión del técnico; la lee también el Service Worker al sincronizar).
+    this.version(2).stores({ ajustes: 'clave' });
   }
 }
 

@@ -1,6 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { TecnicoSelect } from './TecnicoSelect.tsx';
-import { useTecnico } from '../lib/tecnico.ts';
+import { mismoTecnico, useTecnico } from '../lib/tecnico.ts';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { EN_LINEA } from '../config.ts';
+import { sesionValida, sessionRepo } from '../storage/sessionRepo.ts';
+import { Spinner } from './ui.tsx';
 import { ConnectionBadge } from './ConnectionBadge.tsx';
 import { AdminButton } from './AdminButton.tsx';
 import { navigate } from '../lib/router.ts';
@@ -23,7 +27,10 @@ export function Layout({ section, children }: { section: 'forms' | 'responses'; 
   const { error } = useSyncCounts();
   const tecnico = useTecnico();
   const [cambiando, setCambiando] = useState(false);
-  const elegir = !tecnico || cambiando;
+  // Con servidor: hace falta una sesión vigente del mismo técnico (si vence, se vuelve a pedir la contraseña).
+  const sesion = useLiveQuery(() => (EN_LINEA ? sessionRepo.get() : Promise.resolve(null)), []);
+  const sinSesion = EN_LINEA && !(sesionValida(sesion) && tecnico !== null && mismoTecnico(tecnico, sesion.nombre));
+  const elegir = !tecnico || cambiando || sinSesion;
 
   return (
     <div className="mx-auto flex min-h-screen max-w-2xl flex-col">
@@ -58,7 +65,9 @@ export function Layout({ section, children }: { section: 'forms' | 'responses'; 
       </header>
 
       <main className="flex-1 px-4 py-4">
-        {elegir ? (
+        {EN_LINEA && sesion === undefined ? (
+          <Spinner label="Cargando…" />
+        ) : elegir ? (
           <TecnicoSelect
             actual={tecnico}
             onCancel={tecnico ? () => setCambiando(false) : undefined}

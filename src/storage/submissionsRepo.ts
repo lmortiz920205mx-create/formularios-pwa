@@ -22,7 +22,7 @@ export const submissionsRepo = {
    * o se hace todo o nada, así nunca se pierde ni se duplica el trabajo del usuario.
    * No toca la red: funciona igual con o sin conexión.
    */
-  async create(template: FormTemplate, rawValues: FormValues): Promise<Submission> {
+  async create(template: FormTemplate, rawValues: FormValues, tecnico?: string | null): Promise<Submission> {
     const now = Date.now();
     const values = normalizeValues(template.fields, rawValues);
     const sub: Submission = {
@@ -32,6 +32,7 @@ export const submissionsRepo = {
       templateVersion: template.version,
       fieldsSnapshot: template.fields,
       values,
+      ...(tecnico ? { tecnico } : {}),
       createdAt: now,
       updatedAt: now,
       status: 'pending',
@@ -104,6 +105,17 @@ export const submissionsRepo = {
       if (manual) return true; // reintento manual: todo lo que esté en error
       return s.retryable !== false && s.attempts < MAX_AUTO_ATTEMPTS && (s.nextRetryAt ?? 0) <= now;
     });
+  },
+
+  /**
+   * Cambió el servidor (p. ej. del simulado a la hoja de Google): todo lo guardado en el teléfono
+   * vuelve a la cola para subirse al servidor nuevo. El servidor ignora duplicados por id.
+   */
+  async requeueAll(): Promise<number> {
+    return db.submissions
+      .where('status')
+      .anyOf('synced', 'error')
+      .modify({ status: 'pending', attempts: 0, lastError: undefined, nextRetryAt: undefined, retryable: undefined, updatedAt: Date.now() });
   },
 
   /** Si la pestaña se cerró a mitad de una subida quedan filas en `syncing`: se devuelven a la cola. */

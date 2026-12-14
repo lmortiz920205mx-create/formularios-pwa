@@ -33,6 +33,15 @@ export interface SubmissionPayload {
   /** Los campos foto/firma llegan como `{ mediaId }`; el archivo viene en `files`. */
   values: Record<string, unknown>;
   files: UploadFile[];
+  /** Texto legible de cada campo (para la hoja de cálculo); fotos y firmas llevan su `mediaId`. */
+  columnas?: Columna[];
+}
+
+export interface Columna {
+  id: string;
+  label: string;
+  texto?: string;
+  mediaId?: string;
 }
 
 export interface SubmitResult {
