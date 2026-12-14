@@ -9,7 +9,7 @@ const url = import.meta.env.VITE_API_URL as string | undefined;
 
 /** Con VITE_SHEETS_URL usa Google Sheets; con VITE_API_URL, un backend HTTP; sin ninguna, el mock local. */
 export const api: ApiClient = SHEETS_URL
-  ? createSheetsApi(SHEETS_URL, () => sessionRepo.token())
+  ? createSheetsApi(SHEETS_URL, () => sessionRepo.get())
   : url
   ? createHttpApi(url, import.meta.env.VITE_API_TOKEN || undefined)
   : createMockApi({

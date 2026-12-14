@@ -7,6 +7,8 @@ import { sessionRepo } from '../storage/sessionRepo.ts';
 import { syncPending } from '../sync/syncEngine.ts';
 import { errorMessage } from '../lib/format.ts';
 import { Button } from './ui.tsx';
+import { setRolSesion } from '../lib/admin.ts';
+import { ADMINISTRADOR } from '../lib/sesion.ts';
 
 /**
  * Pantalla "¿Quién usa este teléfono?": se muestra al abrir la app hasta que se elige el perfil.
@@ -39,6 +41,7 @@ export function TecnicoSelect({ actual, onCancel, onDone }: { actual?: string | 
     try {
       const sesion = await iniciarSesion(SHEETS_URL, elegido, password);
       await sessionRepo.set(sesion);
+      setRolSesion(sesion.rol);
       setTecnico(sesion.nombre);
       onDone?.();
       void syncPending({ manual: true }).catch(() => undefined); // sube lo que estaba esperando la sesión
@@ -85,7 +88,7 @@ export function TecnicoSelect({ actual, onCancel, onDone }: { actual?: string | 
             </Button>
           </div>
         </div>
-        <p className="text-xs text-slate-500">La sesión queda abierta 30 días en este teléfono y funciona sin internet. Para cambiar de técnico toca tu nombre arriba.</p>
+        <p className="text-xs text-slate-500">La sesión queda abierta 30 días en este teléfono y funciona sin internet. Para salir usa “Cerrar sesión” arriba.</p>
       </form>
     );
 
@@ -94,7 +97,7 @@ export function TecnicoSelect({ actual, onCancel, onDone }: { actual?: string | 
       <div>
         <h2 className="text-xl font-semibold">¿Quién usa este teléfono?</h2>
         <p className="text-sm text-slate-500">
-          Verás solo tus cédulas de recorrido y tus respuestas.{EN_LINEA ? ' Entra con tu contraseña.' : ''} Puedes cambiarlo después tocando tu nombre arriba.
+          Verás solo tus cédulas de recorrido y tus respuestas.{EN_LINEA ? ' Entra con tu contraseña.' : ' Puedes cambiarlo después tocando tu nombre arriba.'}
         </p>
       </div>
 
@@ -111,6 +114,13 @@ export function TecnicoSelect({ actual, onCancel, onDone }: { actual?: string | 
           </button>
         ))}
       </div>
+
+      {EN_LINEA && (
+        <button type="button" onClick={() => elegir(ADMINISTRADOR)} className="card flex w-full items-center justify-between border-amber-300 bg-amber-50 text-left">
+          <span className="font-semibold">🔑 {ADMINISTRADOR}</span>
+          <span className="text-sm text-slate-500">ve todo</span>
+        </button>
+      )}
 
       {/* Sin servidor se puede escribir cualquier nombre; con servidor solo entran los usuarios dados de alta. */}
       {!EN_LINEA && (

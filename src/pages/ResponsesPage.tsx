@@ -147,7 +147,7 @@ export function ResponsesPage() {
           <p className="text-xs text-slate-400">Modo demostración: las respuestas no salen del teléfono (aún no está conectada la hoja de Google).</p>
         )}
         {EN_LINEA && !usingMockApi && (
-          <p className="text-xs text-slate-500">“Sincronizada” = ya está en la hoja de Google del administrador, con sus fotos y firmas en Drive.</p>
+          <p className="text-xs text-slate-500">“Sincronizada” = ya está en la hoja de Google del administrador, con sus fotos en Drive (una carpeta por casilla). Las firmas se quedan en el teléfono y en la cédula PDF.</p>
         )}
         {admin && SHEETS_HOJA && (
           <a href={SHEETS_HOJA} target="_blank" rel="noopener noreferrer" className="inline-block text-sm font-medium text-blue-800 underline">

@@ -19,6 +19,12 @@ export interface UploadFile {
   filename: string;
   mime: string;
   blob: Blob;
+  /** Tipo de campo de donde sale el archivo. */
+  tipo?: 'photo' | 'signature';
+  /** Título del campo (p. ej. "Foto 1 · 2001 B"), para nombrar el archivo. */
+  nombre?: string;
+  /** Casilla a la que pertenece la foto (p. ej. "Sección 2001 B"), para ordenarla en carpetas. */
+  carpeta?: string;
 }
 
 export interface SubmissionPayload {
@@ -35,6 +41,8 @@ export interface SubmissionPayload {
   files: UploadFile[];
   /** Texto legible de cada campo (para la hoja de cálculo); fotos y firmas llevan su `mediaId`. */
   columnas?: Columna[];
+  /** Técnico que capturó la respuesta en el teléfono. */
+  tecnico?: string;
 }
 
 export interface Columna {
@@ -49,6 +57,8 @@ export interface SubmitResult {
 }
 
 export interface ApiClient {
+  /** false: esta respuesta no se puede subir con la sesión actual (es de otro técnico); se queda en cola. */
+  acepta?(tecnico: string | undefined): Promise<boolean>;
   submit(payload: SubmissionPayload): Promise<SubmitResult>;
 }
 

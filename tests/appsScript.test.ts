@@ -54,7 +54,7 @@ function entorno() {
   const sheets = new Map<string, FakeSheet>();
   const props = new Map<string, string>();
   const cache = new Map<string, string>();
-  const files: { name: string; bytes: number[]; folder: string }[] = [];
+  const files: { name: string; bytes: number[]; folder: string; folderId: string; trashed?: boolean }[] = [];
   const folders = new Map<string, { id: string; name: string; children: Map<string, string> }>();
   const mkFolder = (name: string) => {
     const id = `f${folders.size}`;
@@ -76,8 +76,13 @@ function entorno() {
         f.children.set(n, c.getId());
         return c;
       },
+      getFiles: () => {
+        const lista = files.filter((x) => x.folderId === id && !x.trashed);
+        let i = 0;
+        return { hasNext: () => i < lista.length, next: () => ((x) => ({ getName: () => x.name, setTrashed: (t: boolean) => (x.trashed = t) }))(lista[i++]) };
+      },
       createFile: (blob: { name: string; bytes: number[] }) => {
-        files.push({ name: blob.name, bytes: blob.bytes, folder: id });
+        files.push({ name: blob.name, bytes: blob.bytes, folder: f.name, folderId: id });
         return { getUrl: () => `https://drive/file/${files.length}` };
       },
     };
@@ -141,6 +146,7 @@ const payload = (id: string, revision = 0, extra: Record<string, unknown> = {}) 
   columnas: [
     { id: 'camioneta', label: 'Camioneta', texto: 'INE-045' },
     { id: 'obs', label: 'Observaciones', texto: '=HACK()' },
+    { id: 'parada_1_foto1', label: 'Foto 1 · 2001 B', mediaId: 'm2' },
     { id: 'firma_tecnico', label: 'Firma del TOE', mediaId: 'm1' },
   ],
   ...extra,
@@ -165,8 +171,11 @@ test('Apps Script: contraseña, sesión, guardado en hoja y Drive, ediciones sin
   const tokenAlterado = ses.token.replace(/^./, (c: string) => (c === 'A' ? 'B' : 'A'));
   assert.equal(post({ accion: 'enviar', token: tokenAlterado, payload: payload('a1') }).status, 401);
 
-  const archivo = { mediaId: 'm1', filename: 'firma.png', mime: 'image/png', base64: Buffer.from('PNGDATA').toString('base64') };
-  assert.equal(post({ accion: 'enviar', token: ses.token, payload: payload('a1'), files: [archivo] }).ok, true);
+  // La firma de una versión anterior de la app se descarta; la foto va a la carpeta de su casilla.
+  const firma = { mediaId: 'm1', filename: 'signature-abc.png', mime: 'image/png', base64: Buffer.from('FIRMA').toString('base64') };
+  const foto = { mediaId: 'm2', filename: 'Foto 1 - 2001 B.jpeg', mime: 'image/jpeg', tipo: 'photo', carpeta: 'Sección 2001 B', base64: Buffer.from('JPGDATA').toString('base64') };
+  const archivo = [firma, foto];
+  assert.equal(post({ accion: 'enviar', token: ses.token, payload: payload('a1'), files: archivo }).ok, true);
   const hoja = sheets.get('Cédula de recorrido 6 · Las Choapas · 19 01 2027')!;
   assert.ok(hoja, 'hoja por formulario');
   const enc = hoja.rows[0];
@@ -175,23 +184,28 @@ test('Apps Script: contraseña, sesión, guardado en hoja y Drive, ediciones sin
   assert.equal(col('Técnico'), 'Derian Eli Luna Mariano'); // lo pone el servidor según la sesión
   assert.equal(col('Camioneta'), 'INE-045');
   assert.equal(col('Observaciones'), "'=HACK()"); // nunca como fórmula
-  assert.match(String(col('Firma del TOE')), /^https:\/\/drive\/file\//);
+  assert.equal(col('Firma del TOE'), 'Firmada'); // las firmas no van a Drive
+  assert.match(String(col('Foto 1 · 2001 B')), /^https:\/\/drive\/file\//);
   assert.equal(files.length, 1);
-  assert.equal(Buffer.from(files[0].bytes.map((b) => b & 0xff)).toString(), 'PNGDATA');
+  assert.equal(files[0].folder, 'Sección 2001 B');
+  assert.match(files[0].name, /^2027-01-1[89] Derian Eli Luna Mariano a1 Foto 1 - 2001 B\.jpeg$/);
+  assert.equal(Buffer.from(files[0].bytes.map((b) => b & 0xff)).toString(), 'JPGDATA');
 
   // Reintento de la misma revisión: no duplica. Edición (revisión 1): reemplaza la fila.
-  assert.equal(post({ accion: 'enviar', token: ses.token, payload: payload('a1'), files: [archivo] }).duplicada, true);
+  assert.equal(post({ accion: 'enviar', token: ses.token, payload: payload('a1'), files: archivo }).duplicada, true);
   const editada = payload('a1', 1);
   (editada.columnas[0] as { texto: string }).texto = 'INE-099';
-  assert.equal(post({ accion: 'enviar', token: ses.token, payload: editada, files: [archivo] }).ok, true);
+  assert.equal(post({ accion: 'enviar', token: ses.token, payload: editada, files: archivo }).ok, true);
   assert.equal(hoja.rows.length, 2);
   assert.equal(hoja.rows[1][enc.indexOf('Camioneta')], 'INE-099');
+  // La foto anterior va a la papelera: queda solo la de la edición.
+  assert.deepEqual(files.map((x) => Boolean(x.trashed)), [true, false]);
   assert.equal(sheets.get('Registro')!.rows.length, 2);
 
   // Campo nuevo en la plantilla: se agrega su columna.
   const conNuevo = payload('a2', 0);
   conNuevo.columnas.push({ id: 'nuevo', label: 'Campo nuevo', texto: 'sí' });
-  post({ accion: 'enviar', token: ses.token, payload: conNuevo, files: [archivo] });
+  post({ accion: 'enviar', token: ses.token, payload: conNuevo, files: [] });
   assert.ok(hoja.rows[0].includes('Campo nuevo'));
   assert.equal(hoja.rows[2][hoja.rows[0].indexOf('Campo nuevo')], 'sí');
 });

@@ -2,7 +2,8 @@
  * Formularios PWA · servidor en Google Sheets (14 JDE Minatitlán).
  *
  * - Cada respuesta enviada desde la app queda en una hoja por formulario (una fila por respuesta)
- *   y en la hoja "Registro"; las fotos y firmas se guardan en Drive y la fila trae su enlace.
+ *   y en la hoja "Registro"; las fotos se guardan en Drive en una carpeta por casilla y la fila trae su enlace.
+ *   Las firmas NO se suben: se quedan en el teléfono y en la cédula PDF (la hoja solo dice "Firmada").
  * - Cada técnico entra con su contraseña. Las contraseñas se guardan cifradas (SHA-256 con sal)
  *   en la hoja "Usuarios"; nadie las puede leer, solo volver a asignar.
  * - Una respuesta editada en la app se reenvía con el mismo ID y reemplaza su fila.
@@ -137,15 +138,32 @@ function enviar_(req) {
       if (revision <= revGuardada) return { ok: true, id: p.id, duplicada: true }; // reintento: ya estaba
     }
 
-    // Archivos a Drive: Formularios PWA (archivos) / <formulario> / <fecha técnico id> [/ r<n>]
-    var carpetaForm = subcarpeta_(carpetaRaiz_(), limpia_(p.templateName, 80));
-    var nombreResp = fechaIso_(p.createdAt) + ' ' + sesion.n + ' ' + String(p.id).slice(0, 8);
-    var carpeta = subcarpeta_(carpetaForm, nombreResp);
-    if (revision > 0) carpeta = subcarpeta_(carpeta, 'r' + revision);
+    // Fotos a Drive: Formularios PWA (archivos) / <formulario> / <casilla, p. ej. "Sección 2001 B"> / <fecha técnico id foto>.
+    // Las firmas no se guardan en Drive (solo se anota "Firmada" en la hoja).
+    var carpeta = subcarpeta_(carpetaRaiz_(), limpia_(p.templateName, 80));
+    var id8 = String(p.id).slice(0, 8);
+    var prefijo = fechaIso_(p.createdAt) + ' ' + sesion.n + ' ' + id8 + ' ';
     var enlaces = {};
+    var firmas = {};
+    var limpias = {};
     (req.files || []).forEach(function (f) {
-      var blob = Utilities.newBlob(Utilities.base64Decode(f.base64), f.mime || 'application/octet-stream', f.filename || f.mediaId);
-      enlaces[f.mediaId] = carpeta.createFile(blob).getUrl();
+      if (f.tipo === 'signature' || /^signature-/.test(String(f.filename || ''))) {
+        firmas[f.mediaId] = true; // versión anterior de la app: se descarta
+        return;
+      }
+      var destino = subcarpeta_(carpeta, f.carpeta ? limpia_(f.carpeta, 80) : 'Otras fotos');
+      // Edición: se quitan las fotos anteriores de esta respuesta en esa carpeta (van a la papelera de Drive).
+      if (revision > 0 && !limpias[destino.getId()]) {
+        limpias[destino.getId()] = true;
+        var viejas = destino.getFiles();
+        while (viejas.hasNext()) {
+          var v = viejas.next();
+          if (v.getName().indexOf(' ' + id8 + ' ') >= 0) v.setTrashed(true);
+        }
+      }
+      var nombre = prefijo + limpia_(f.filename || f.mediaId, 100);
+      var blob = Utilities.newBlob(Utilities.base64Decode(f.base64), f.mime || 'application/octet-stream', nombre);
+      enlaces[f.mediaId] = destino.createFile(blob).getUrl();
     });
 
     // Hoja del formulario: columnas fijas + una por campo (por etiqueta; se agregan si la plantilla cambió).
@@ -175,7 +193,7 @@ function enviar_(req) {
     poner('Recibida', new Date());
     poner('Archivos', carpeta.getUrl());
     (p.columnas || []).forEach(function (c) {
-      var v = c.mediaId ? enlaces[c.mediaId] || '' : c.texto;
+      var v = c.mediaId ? (firmas[c.mediaId] ? 'Firmada' : enlaces[c.mediaId] || '') : c.texto;
       poner(String(c.label || c.id), v === undefined || v === null ? '' : v);
     });
     hoja.getRange(1, 1, 1, encabezado.length).setFontWeight('bold');

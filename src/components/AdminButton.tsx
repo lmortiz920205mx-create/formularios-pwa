@@ -3,12 +3,15 @@ import { createPortal } from 'react-dom';
 import { adminConfigured, LOCK_MS, lockRemaining, loginAdmin, logoutAdmin } from '../lib/admin.ts';
 import { useIsAdmin } from '../hooks/useIsAdmin.ts';
 import { Button } from './ui.tsx';
+import { EN_LINEA } from '../config.ts';
 
 /** En el encabezado: "Administrador" abre el PIN; con sesión activa muestra la etiqueta y "Salir". */
 export function AdminButton() {
   const admin = useIsAdmin();
   const [open, setOpen] = useState(false);
 
+  // Con la hoja de Google el administrador entra con su usuario y contraseña (pantalla de inicio).
+  if (EN_LINEA) return admin ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">Admin</span> : null;
   if (admin) {
     return (
       <div className="flex items-center gap-1">

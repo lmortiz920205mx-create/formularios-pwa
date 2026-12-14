@@ -1,5 +1,5 @@
-import { ApiError, NetworkError, type ApiClient, type SubmissionPayload, type SubmitResult } from './types.ts';
-import type { Sesion } from '../storage/sessionRepo.ts';
+import { ApiError, NetworkError, type ApiClient, type SubmissionPayload, type SubmitResult, type UploadFile } from './types.ts';
+import { sesionValida, type Sesion } from '../storage/sessionRepo.ts';
 
 /**
  * Cliente del servidor en Google Sheets (apps-script/Codigo.gs, publicado como aplicación web).
@@ -60,15 +60,54 @@ export async function iniciarSesion(url: string, nombre: string, password: strin
   return { nombre: String(r.nombre), rol: String(r.rol), token: String(r.token), expira: Number(r.expira) };
 }
 
-export function createSheetsApi(url: string, getToken: () => Promise<string | null>, fetchImpl?: typeof fetch): ApiClient {
+const norm = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** Nombre legible para el archivo en Drive: "Foto 1 · 2001 B.jpeg" → "Foto 1 - 2001 B.jpeg". */
+const nombreArchivo = (f: UploadFile) => {
+  const ext = f.filename.split('.').pop() || 'jpg';
+  const base = (f.nombre || f.filename.replace(/\.[^.]+$/, '')).replace(/[\\/:*?"<>|·]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 80);
+  return `${base}.${ext}`;
+};
+
+/**
+ * Las firmas NO se suben a Drive: se quedan en el teléfono y en la cédula PDF;
+ * en la hoja solo se anota "Firmada". Las fotos van a la carpeta de su casilla.
+ */
+export function createSheetsApi(url: string, getSesion: () => Promise<Sesion | null>, fetchImpl?: typeof fetch): ApiClient {
+  const vigente = async () => {
+    const s = await getSesion();
+    return sesionValida(s) ? s : null;
+  };
   return {
+    async acepta(tecnico) {
+      const s = await vigente();
+      // Sin sesión se intenta igual (submit la deja en cola); la del administrador sube cualquier respuesta sin técnico.
+      return !s || !tecnico || norm(tecnico) === norm(s.nombre);
+    },
     async submit(p: SubmissionPayload): Promise<SubmitResult> {
-      const token = await getToken();
+      const sesion = await vigente();
       // Sin sesión las respuestas siguen en cola (como sin internet) hasta que el técnico entre con su contraseña.
-      if (!token) throw new NetworkError('Falta iniciar sesión con tu contraseña.');
+      if (!sesion) throw new NetworkError('Falta iniciar sesión con tu contraseña.');
       const { files, ...rest } = p;
-      const archivos = await Promise.all(files.map(async (f) => ({ mediaId: f.mediaId, filename: f.filename, mime: f.mime, base64: await base64(f.blob) })));
-      const r = await post(url, { accion: 'enviar', token, payload: rest, files: archivos }, fetchImpl);
+      const firmas = new Set(files.filter((f) => f.tipo === 'signature').map((f) => f.mediaId));
+      const fotos = files.filter((f) => !firmas.has(f.mediaId));
+      const archivos = await Promise.all(
+        fotos.map(async (f) => ({
+          mediaId: f.mediaId,
+          filename: nombreArchivo(f),
+          mime: f.mime,
+          ...(f.carpeta ? { carpeta: f.carpeta } : {}),
+          base64: await base64(f.blob),
+        })),
+      );
+      const columnas = rest.columnas?.map((c) => (c.mediaId && firmas.has(c.mediaId) ? { id: c.id, label: c.label, texto: 'Firmada' } : c));
+      const r = await post(url, { accion: 'enviar', token: sesion.token, payload: { ...rest, columnas }, files: archivos }, fetchImpl);
       return { serverId: String(r.id ?? p.id) };
     },
   };

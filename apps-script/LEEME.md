@@ -3,7 +3,8 @@
 Con esto, las respuestas de los técnicos se suben solas a una hoja de cálculo de Google:
 
 - hay una pestaña por formulario y una fila por respuesta;
-- las fotos y firmas se guardan en una carpeta de Drive, y la fila trae su enlace;
+- las fotos se guardan en Drive en una carpeta por casilla (por ejemplo `Cédula de recorrido 10 … / Sección 1441 B`), y la fila trae su enlace;
+- las firmas **no** se suben a Drive: se quedan en el teléfono y en la cédula PDF; la hoja solo dice "Firmada";
 - cada técnico entra a la app con su propia contraseña.
 
 El administrador ve todo en la hoja (o desde la app: **Respuestas → "Ver todas las respuestas"**).
@@ -56,10 +57,11 @@ Al publicar de nuevo la app:
 ## Uso diario
 
 - **Técnico:** entra una vez con su contraseña (necesita internet esa vez). La sesión dura 30 días y funciona sin conexión; al vencer, vuelve a pedir la contraseña.
-- **Cambiar de técnico en un teléfono:** tocar el nombre arriba y entrar con la contraseña del otro técnico.
+- **Cerrar sesión:** botón **Cerrar sesión** junto al nombre, arriba. Lo que no se haya subido se queda en el teléfono y se sube cuando ese técnico vuelva a entrar.
+- **Administrador:** en la app elige **🔑 Administrador** y entra con la contraseña asignada en la hoja. Ve todos los formularios y respuestas, y puede crear o borrar formularios. (El PIN de administrador anterior ya no se usa.)
 - **Dar de baja a alguien:** en la pestaña **Usuarios**, escribe `NO` en la columna **Activo**. Su sesión deja de funcionar de inmediato.
 - **Técnico nuevo:** menú **Formularios PWA → Agregar usuario**, asígnale contraseña y pide que se agregue su perfil en la app.
-- **Ediciones:** si un técnico edita una respuesta ya enviada, su fila se reemplaza y los archivos nuevos van a una subcarpeta `r1`, `r2`…
+- **Ediciones:** si un técnico edita una respuesta ya enviada, su fila se reemplaza y sus fotos anteriores pasan a la papelera de Drive, sustituidas por las nuevas.
 - **Si cambias el script:** guarda y ve a **Implementar → Gestionar implementaciones → Editar (lápiz) → Versión: Nueva versión → Implementar**. La URL no cambia.
 
 ## Seguridad
@@ -67,4 +69,4 @@ Al publicar de nuevo la app:
 - Sin contraseña válida, la URL `/exec` no permite subir ni leer nada.
 - Tras 5 contraseñas incorrectas seguidas, ese usuario queda bloqueado 10 minutos.
 - La hoja y la carpeta de Drive son privadas de la cuenta dueña. Compártelas solo con quien deba ver los datos.
-- Antes de subir nombres, firmas y domicilios a una cuenta de Google, confirma que lo permite tu área.
+- Antes de subir nombres y domicilios a una cuenta de Google, confirma que lo permite tu área.

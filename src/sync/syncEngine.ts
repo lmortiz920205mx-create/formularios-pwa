@@ -7,6 +7,7 @@ import { db } from '../storage/db.ts';
 import { submissionsRepo } from '../storage/submissionsRepo.ts';
 import { isMediaRef, isVisible } from '../lib/validation.ts';
 import { valueText } from '../lib/submissionText.ts';
+import { cedulaDeRespuesta } from '../data/cedulas.ts';
 import type { Submission } from '../types.ts';
 
 export interface SyncResult {
@@ -51,6 +52,8 @@ async function run(manual: boolean): Promise<SyncResult> {
 
   const queue = await submissionsRepo.listSyncable(manual);
   for (const sub of queue) {
+    // Respuesta de otro técnico de este teléfono: espera a que él inicie sesión.
+    if (api.acepta && !(await api.acepta(sub.tecnico))) continue;
     result.attempted++;
     await submissionsRepo.markSyncing(sub.id);
     try {
@@ -80,7 +83,16 @@ async function buildPayload(sub: Submission): Promise<SubmissionPayload> {
       const media = await db.media.get(v.mediaId);
       if (!media) throw new ApiError(0, `Falta el archivo local de "${field.label}"`, false);
       const ext = media.mime.split('/')[1]?.split('+')[0] || 'bin';
-      files.push({ mediaId: media.id, filename: `${field.type}-${media.id.slice(0, 8)}.${ext}`, mime: media.mime, blob: media.blob });
+      const carpeta = casillaDeFoto(sub, field.id);
+      files.push({
+        mediaId: media.id,
+        filename: `${field.type}-${media.id.slice(0, 8)}.${ext}`,
+        mime: media.mime,
+        blob: media.blob,
+        tipo: field.type,
+        nombre: field.label,
+        ...(carpeta ? { carpeta } : {}),
+      });
     }
   }
   return {
@@ -94,7 +106,24 @@ async function buildPayload(sub: Submission): Promise<SubmissionPayload> {
     values: sub.values as Record<string, unknown>,
     files,
     columnas: columnas(sub),
+    ...(sub.tecnico ? { tecnico: sub.tecnico } : {}),
   };
+}
+
+/**
+ * Casilla de una foto, para guardarla en su carpeta: en las cédulas, la de su parada
+ * ("Sección 2001 B C1"); en formularios con `seccion_electoral` (Anexo 2), esa sección y tipo.
+ */
+export function casillaDeFoto(sub: Pick<Submission, 'templateId' | 'values'>, fieldId: string): string | undefined {
+  const m = /^parada_(\d+)_foto\d+$/.exec(fieldId);
+  if (m) {
+    const p = cedulaDeRespuesta(sub.templateId, sub.values)?.paradas[Number(m[1]) - 1];
+    return p?.seccion ? `Sección ${p.seccion} ${p.tipos}`.trim() : undefined;
+  }
+  const seccion = String(sub.values.seccion_electoral ?? '').trim();
+  if (!seccion) return undefined;
+  const tipo = sub.values.tipo_casilla;
+  return `Sección ${seccion} ${Array.isArray(tipo) ? tipo.join(' ') : String(tipo ?? '')}`.trim();
 }
 
 /** Texto de cada campo, en orden, para las columnas de la hoja de cálculo. */
