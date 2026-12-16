@@ -4,9 +4,9 @@ import { cedulaTemplates, cedulaFor, cedulaTemplateId } from '../src/data/cedula
 import { CEDULAS } from '../src/data/cedulasData.ts';
 import { validateTemplate, hasTemplateErrors, validateValues } from '../src/lib/validation.ts';
 
-test('11 cédulas de recorrido, válidas para el constructor y con ids únicos', () => {
+test('12 cédulas de recorrido, válidas para el constructor y con ids únicos', () => {
   const tpls = cedulaTemplates();
-  assert.equal(tpls.length, 11);
+  assert.equal(tpls.length, 12);
   for (const t of tpls) {
     assert.equal(hasTemplateErrors(validateTemplate(t.name, t.fields)), false, t.name);
     const ids = t.fields.map((f) => f.id);

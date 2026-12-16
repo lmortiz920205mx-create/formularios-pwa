@@ -8,7 +8,7 @@ import { CEDULAS, type CedulaParada, type CedulaRecorrido } from './cedulasData.
  * La cédula final se genera con el formato oficial en `#/cedula/<idRespuesta>` (imprimir / guardar PDF).
  */
 /** Súbela cuando cambien los campos o los datos: la app actualiza las plantillas ya instaladas. */
-export const CEDULAS_VERSION = 10;
+export const CEDULAS_VERSION = 11;
 export const CEDULA_PREFIX = 'cedula-rec-';
 export const cedulaTemplateId = (no: number) => `${CEDULA_PREFIX}${no}`;
 
@@ -268,7 +268,7 @@ export function cedulaBlancoFields(): FormField[] {
   const fields: FormField[] = [
     section('sec_datos', '1. Datos generales del recorrido', 'Cédula en blanco: captura los datos del recorrido. Al guardar se genera la cédula PDF con el mismo formato.'),
     { id: 'no_recorrido', type: 'number', label: 'No. de recorrido', required: true, min: 1, max: 999 },
-    { id: 'municipio', type: 'text', label: 'Municipio(s)', required: true, maxLength: 120, help: 'Ej. 108 Minatitlán' },
+    { id: 'municipio', type: 'text', label: 'Municipio(s)', required: true, maxLength: 120, help: 'Ej. 109 Minatitlán' },
     { id: 'fecha', type: 'date', label: 'Fecha del recorrido', required: true },
     { id: 'hora_salida', type: 'time', label: 'Hora de salida de la JDE', required: true },
     { id: 'hora_conclusion', type: 'time', label: 'Hora de conclusión', required: true },
