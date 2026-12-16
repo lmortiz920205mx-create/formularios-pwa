@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { ReactNode } from 'react';
 import { db } from '../storage/db.ts';
-import { cedulaDeRespuesta, CROQUIS_ID, firmaOtroId, FOTOS_POR_PARADA, fotoParadaId, OTROS_INTEGRANTES, RESULTADOS, rutaTexto } from '../data/cedulas.ts';
+import { cedulaDeRespuesta, CROQUIS_ID, firmaOtroId, FOTOS_POR_PARADA, fotoParadaId, OTROS_INTEGRANTES, RESULTADOS, rutaTexto, salidaLabel } from '../data/cedulas.ts';
 import { useMediaUrl } from '../hooks/useMediaUrl.ts';
 import { isMediaRef } from '../lib/validation.ts';
 import { goBack, navigate } from '../lib/router.ts';
@@ -114,7 +114,7 @@ export function CedulaPrintPage({ submissionId }: { submissionId: string }) {
               {[
                 ['Municipio(s)', c.municipio],
                 ['Fecha', c.fechaTexto],
-                ['Hora de salida de la JDE', `${s('hora_salida')} hrs${c.enBlanco ? '' : ` (programada ${c.salida})`}`],
+                [salidaLabel(c), `${s('hora_salida')} hrs${c.enBlanco ? '' : ` (programada ${c.salida})`}`],
                 ['Hora de conclusión', `${s('hora_conclusion')} hrs${c.enBlanco ? '' : ` (estimada ${c.regreso})`}`],
                 ['Técnico en Organización Electoral (TOE)', integrantes[0].nombre],
                 ['Camioneta', s('camioneta')],

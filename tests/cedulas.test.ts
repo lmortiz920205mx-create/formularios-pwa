@@ -49,6 +49,21 @@ test('las cédulas vienen prellenadas con los datos programados', async () => {
   for (const k of Object.keys(v)) assert.equal(e[k], undefined, k);
 });
 
+test('el recorrido 16 sale de Las Choapas; los demás, de la JDE', () => {
+  for (const c of CEDULAS) {
+    const t = cedulaTemplates().find((x) => x.id === cedulaTemplateId(c.no))!;
+    const f = t.fields.find((x) => x.id === 'hora_salida')!;
+    assert.equal(f.label, c.no === 16 ? 'Hora de salida de Las Choapas' : 'Hora de salida de la JDE');
+  }
+});
+
+test('el recorrido 14 termina en Las Choapas, de donde sale el 16', () => {
+  const d = (no: number) => cedulaTemplates().find((x) => x.id === cedulaTemplateId(no))!.fields.find((x) => x.id === 'km_recorridos')!.help!;
+  assert.match(d(14), /salida de la JDE y término en Las Choapas/);
+  assert.match(d(16), /salida de Las Choapas y regreso a la JDE/);
+  assert.match(d(6), /ida y vuelta desde la JDE/);
+});
+
 test('cada parada tiene 4 fotos opcionales en vista reducida', async () => {
   const { FOTOS_POR_PARADA, fotoParadaId } = await import('../src/data/cedulas.ts');
   assert.equal(FOTOS_POR_PARADA, 4);

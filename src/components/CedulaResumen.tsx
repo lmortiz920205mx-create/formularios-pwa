@@ -1,3 +1,4 @@
+import { kmAlcance } from '../data/cedulas.ts';
 import type { CedulaRecorrido } from '../data/cedulasData.ts';
 
 /** Datos ya programados de la cédula (los mismos del Word): solo lectura, arriba del formulario. */
@@ -8,8 +9,8 @@ export function CedulaResumen({ c }: { c: CedulaRecorrido }) {
     ['Fecha', c.fechaTexto],
     ['Técnico en Organización Electoral (TOE)', c.tecnico],
     ['Integrantes programados', `${c.vocaliaNombre} · Consejería Electoral (${c.consejeria})`],
-    ['Salida / regreso programados', `${c.salida} / ${c.regreso} hrs`],
-    ['Distancia estimada', `${c.km} km ida y vuelta`],
+    ['Salida / regreso programados', `${c.salida}${c.salidaDe ? ` (desde ${c.salidaDe})` : ''} / ${c.regreso}${c.regresoA ? ` (en ${c.regresoA})` : ''} hrs`],
+    ['Distancia estimada', `${c.km} km (${kmAlcance(c)})`],
     [
       'Casillas a verificar',
       `${c.totalCasillas} (B: ${c.desglose.B} C: ${c.desglose.C} E: ${c.desglose.E} S: ${c.desglose.S} MECVA: ${c.desglose.MECVA})`,

@@ -8,7 +8,7 @@ import { CEDULAS, type CedulaParada, type CedulaRecorrido } from './cedulasData.
  * La cédula final se genera con el formato oficial en `#/cedula/<idRespuesta>` (imprimir / guardar PDF).
  */
 /** Súbela cuando cambien los campos o los datos: la app actualiza las plantillas ya instaladas. */
-export const CEDULAS_VERSION = 9;
+export const CEDULAS_VERSION = 10;
 export const CEDULA_PREFIX = 'cedula-rec-';
 export const cedulaTemplateId = (no: number) => `${CEDULA_PREFIX}${no}`;
 
@@ -136,12 +136,21 @@ export const cedulaName = (c: CedulaRecorrido) =>
   `Cédula de recorrido ${c.no} · ${c.municipio.replace(/^\d+ /, '')} · ${c.fecha.split('-').reverse().join('/')}`;
 
 export const cedulaDescription = (c: CedulaRecorrido) =>
-  `${c.fechaTexto}. Secciones ${c.secciones}. ${c.totalCasillas} casillas. Salida programada ${c.salida}, regreso ${c.regreso} (${c.km} km).`;
+  `${c.fechaTexto}. Secciones ${c.secciones}. ${c.totalCasillas} casillas. Salida programada ${c.salida}${c.salidaDe ? ` desde ${c.salidaDe}` : ''}, ${c.regresoA ? `término en ${c.regresoA}` : 'regreso'} ${c.regreso} (${c.km} km).`;
 
 export const paradaLabel = (c: CedulaRecorrido, i: number) => {
   const p = c.paradas[i];
   return `(${i + 1}) ${p.seccion} ${p.tipos} · ${p.ubicacion}`;
 };
+
+export const salidaLabel = (c: { salidaDe?: string }) => `Hora de salida de ${c.salidaDe ?? 'la JDE'}`;
+/** Qué tramos incluye la distancia estimada. */
+export const kmAlcance = (c: { salidaDe?: string; regresoA?: string }) =>
+  c.regresoA
+    ? `salida de ${c.salidaDe ?? 'la JDE'} y término en ${c.regresoA}`
+    : c.salidaDe
+      ? `salida de ${c.salidaDe} y regreso a la JDE`
+      : 'ida y vuelta desde la JDE';
 
 /** Ruta de sección a sección (sin los tramos de salida y regreso a la JDE), igual que el croquis. */
 export const rutaTexto = (c: { paradas: { seccion: string; tipos: string }[] }) =>
@@ -154,8 +163,8 @@ export function cedulaFields(c: CedulaRecorrido): FormField[] {
       '1. Datos generales del recorrido',
       `Municipio: ${c.municipio} · Fecha: ${c.fechaTexto} · Técnico: ${c.tecnico} · Ruta: secciones ${c.secciones}.`,
     ),
-    { id: 'hora_salida', type: 'time', label: 'Hora de salida de la JDE', required: true, defaultValue: c.salida, help: `Programada: ${c.salida} hrs. Cámbiala si salieron a otra hora.` },
-    { id: 'hora_conclusion', type: 'time', label: 'Hora de conclusión', required: true, defaultValue: c.regreso, help: `Regreso estimado: ${c.regreso} hrs. Cámbiala por la hora real al terminar.` },
+    { id: 'hora_salida', type: 'time', label: salidaLabel(c), required: true, defaultValue: c.salida, help: `Programada: ${c.salida} hrs. Cámbiala si salieron a otra hora.` },
+    { id: 'hora_conclusion', type: 'time', label: 'Hora de conclusión', required: true, defaultValue: c.regreso, help: `${c.regresoA ? `Llegada estimada a ${c.regresoA}` : 'Regreso estimado'}: ${c.regreso} hrs. Cámbiala por la hora real al terminar.` },
     { id: 'camioneta', type: 'text', label: 'Camioneta (número económico o placas)', required: true, maxLength: 60 },
     {
       id: 'km_recorridos',
@@ -165,7 +174,7 @@ export function cedulaFields(c: CedulaRecorrido): FormField[] {
       defaultValue: c.km,
       min: 0,
       max: 2000,
-      help: `Estimada: ${c.km} km ida y vuelta. Corrígela con el odómetro si fue distinta.`,
+      help: `Estimada: ${c.km} km (${kmAlcance(c)}). Corrígela con el odómetro si fue distinta.`,
     },
 
     section('sec_integrantes', '2. Integrantes del recorrido'),

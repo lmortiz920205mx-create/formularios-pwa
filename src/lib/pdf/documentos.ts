@@ -1,6 +1,6 @@
 import { ANEXO2_ID } from '../../data/anexo2.ts';
 import { ANEXO2_MARCAS, ANEXO2_PAGINAS, ANEXO2_TEXTOS } from '../../data/anexo2Layout.ts';
-import { cedulaDeRespuesta, CROQUIS_ID, firmaOtroId, FOTOS_POR_PARADA, fotoParadaId, OTROS_INTEGRANTES, RESULTADOS, rutaTexto, type CedulaVista } from '../../data/cedulas.ts';
+import { cedulaDeRespuesta, CROQUIS_ID, firmaOtroId, FOTOS_POR_PARADA, fotoParadaId, OTROS_INTEGRANTES, RESULTADOS, rutaTexto, salidaLabel, type CedulaVista } from '../../data/cedulas.ts';
 import { mediaRepo } from '../../storage/mediaRepo.ts';
 import { anexo2Llenado, ENCABEZADO, fitSize, maxSize } from '../anexo2Formato.ts';
 import { bySection, submissionSubtitle, valueText } from '../submissionText.ts';
@@ -128,7 +128,7 @@ async function cedulaPdf(sub: Submission, c: CedulaVista, autorizacion = false):
     rows: [
       ['Municipio(s)', c.municipio],
       ['Fecha', c.fechaTexto],
-      ['Hora de salida de la JDE', `${s('hora_salida')} hrs${c.enBlanco ? '' : ` (programada ${c.salida})`}`],
+      [salidaLabel(c), `${s('hora_salida')} hrs${c.enBlanco ? '' : ` (programada ${c.salida})`}`],
       ['Hora de conclusión', `${s('hora_conclusion')} hrs${c.enBlanco ? '' : ` (estimada ${c.regreso})`}`],
       ['Técnico en Organización Electoral (TOE)', integrantes[0].nombre],
       ['Camioneta', s('camioneta')],

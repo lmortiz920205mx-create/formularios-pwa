@@ -28,7 +28,11 @@ export interface CedulaRecorrido {
   secciones: string;
   totalCasillas: number;
   desglose: { B: number; C: number; E: number; S: number; MECVA: number };
+  /** Lugar de salida cuando no es la JDE (p. ej. si se pernocta la noche anterior). */
+  salidaDe?: string;
   salida: string;
+  /** Lugar donde termina cuando no es la JDE. */
+  regresoA?: string;
   regreso: string;
   km: number;
   manejoMin: number;
@@ -295,9 +299,10 @@ export const CEDULAS: CedulaRecorrido[] = [
       "MECVA": 0
     },
     "salida": "05:00",
-    "regreso": "14:33",
-    "km": 368.2,
-    "manejoMin": 493,
+    "regresoA": "Las Choapas",
+    "regreso": "13:53",
+    "km": 306.5,
+    "manejoMin": 453,
     "paradas": [
       {
         "seccion": "1455",
@@ -359,10 +364,11 @@ export const CEDULAS: CedulaRecorrido[] = [
       "S": 0,
       "MECVA": 0
     },
-    "salida": "05:00",
+    "salidaDe": "Las Choapas",
+    "salida": "05:40",
     "regreso": "19:31",
-    "km": 474.9,
-    "manejoMin": 666,
+    "km": 414.6,
+    "manejoMin": 626,
     "paradas": [
       {
         "seccion": "1451",
