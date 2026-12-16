@@ -1,6 +1,6 @@
 import { ANEXO2_ID } from '../../data/anexo2.ts';
 import { ANEXO2_MARCAS, ANEXO2_PAGINAS, ANEXO2_TEXTOS } from '../../data/anexo2Layout.ts';
-import { cedulaDeRespuesta, CROQUIS_ID, firmaOtroId, FOTOS_POR_PARADA, fotoParadaId, OTROS_INTEGRANTES, RESULTADOS, type CedulaVista } from '../../data/cedulas.ts';
+import { cedulaDeRespuesta, CROQUIS_ID, firmaOtroId, FOTOS_POR_PARADA, fotoParadaId, OTROS_INTEGRANTES, RESULTADOS, rutaTexto, type CedulaVista } from '../../data/cedulas.ts';
 import { mediaRepo } from '../../storage/mediaRepo.ts';
 import { anexo2Llenado, ENCABEZADO, fitSize, maxSize } from '../anexo2Formato.ts';
 import { bySection, submissionSubtitle, valueText } from '../submissionText.ts';
@@ -132,7 +132,7 @@ async function cedulaPdf(sub: Submission, c: CedulaVista, autorizacion = false):
       ['Hora de conclusión', `${s('hora_conclusion')} hrs${c.enBlanco ? '' : ` (estimada ${c.regreso})`}`],
       ['Técnico en Organización Electoral (TOE)', integrantes[0].nombre],
       ['Camioneta', s('camioneta')],
-      [c.enBlanco ? 'Ruta' : 'Ruta programada', `JDE → ${c.paradas.map((p, i) => `(${i + 1}) ${p.seccion} ${p.tipos}`).join(' → ')} → JDE`],
+      [c.enBlanco ? 'Ruta' : 'Ruta programada', rutaTexto(c)],
     ].map(([k, val]) => [{ text: k, bold: true }, { text: val }]),
   });
 
@@ -163,7 +163,7 @@ async function cedulaPdf(sub: Submission, c: CedulaVista, autorizacion = false):
       const n = i + 1;
       const res = [s(`parada_${n}_hora`), s(`parada_${n}_obs`), fotos[i].length ? `${fotos[i].length} foto(s) en anexo` : ''].filter(Boolean).join(' · ');
       return [
-        { text: `(${n}) ${p.seccion}`, sub: c.enBlanco ? undefined : `prog. ${p.llegada}`, align: 'center' },
+        { text: `(${n}) ${p.seccion}`, align: 'center' },
         { text: p.tipos, align: 'center' },
         { text: p.ubicacion },
         { text: p.domicilio },

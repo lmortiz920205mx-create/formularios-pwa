@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { ReactNode } from 'react';
 import { db } from '../storage/db.ts';
-import { cedulaDeRespuesta, CROQUIS_ID, firmaOtroId, FOTOS_POR_PARADA, fotoParadaId, OTROS_INTEGRANTES, RESULTADOS } from '../data/cedulas.ts';
+import { cedulaDeRespuesta, CROQUIS_ID, firmaOtroId, FOTOS_POR_PARADA, fotoParadaId, OTROS_INTEGRANTES, RESULTADOS, rutaTexto } from '../data/cedulas.ts';
 import { useMediaUrl } from '../hooks/useMediaUrl.ts';
 import { isMediaRef } from '../lib/validation.ts';
 import { goBack, navigate } from '../lib/router.ts';
@@ -118,7 +118,7 @@ export function CedulaPrintPage({ submissionId }: { submissionId: string }) {
                 ['Hora de conclusión', `${s('hora_conclusion')} hrs${c.enBlanco ? '' : ` (estimada ${c.regreso})`}`],
                 ['Técnico en Organización Electoral (TOE)', integrantes[0].nombre],
                 ['Camioneta', s('camioneta')],
-                [c.enBlanco ? 'Ruta' : 'Ruta programada', `JDE → ${c.paradas.map((p, i) => `(${i + 1}) ${p.seccion} ${p.tipos}`).join(' → ')} → JDE`],
+                [c.enBlanco ? 'Ruta' : 'Ruta programada', rutaTexto(c)],
               ].map(([k, val]) => (
                 <tr key={k}>
                   <Th className="w-[34%]">{k}</Th>
@@ -166,12 +166,6 @@ export function CedulaPrintPage({ submissionId }: { submissionId: string }) {
                   <tr key={n} className="break-inside-avoid">
                     <Td className="text-center">
                       ({n}) {p.seccion}
-                      {!c.enBlanco && (
-                        <>
-                          <br />
-                          <span className="text-[7pt] text-slate-600">prog. {p.llegada}</span>
-                        </>
-                      )}
                     </Td>
                     <Td className="text-center">{p.tipos}</Td>
                     <Td>{p.ubicacion}</Td>

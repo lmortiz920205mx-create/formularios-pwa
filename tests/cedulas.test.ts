@@ -39,7 +39,9 @@ test('las cédulas vienen prellenadas con los datos programados', async () => {
   assert.equal(v['hora_conclusion'], c.regreso);
   assert.equal(v['tecnico_nombre'], c.tecnico);
   assert.equal(v['km_recorridos'], c.km);
-  assert.equal(v['parada_1_hora'], c.paradas[0].llegada);
+  // La hora de llegada no se prellena ni se muestra estimada: se captura la real.
+  assert.equal(v['parada_1_hora'], undefined);
+  assert.ok(!t.fields.some((f) => f.label.includes(c.paradas[0].llegada)));
   // Lo que no se conoce queda pendiente.
   for (const k of ['camioneta', 'tecnico_asistencia', 'vocal_nombre', 'parada_1', 'res_accesibilidad', 'firma_tecnico']) assert.equal(v[k], undefined, k);
   // Los valores predeterminados pasan la validación de su campo.

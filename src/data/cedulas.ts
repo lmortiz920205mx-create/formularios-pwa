@@ -8,7 +8,7 @@ import { CEDULAS, type CedulaParada, type CedulaRecorrido } from './cedulasData.
  * La cédula final se genera con el formato oficial en `#/cedula/<idRespuesta>` (imprimir / guardar PDF).
  */
 /** Súbela cuando cambien los campos o los datos: la app actualiza las plantillas ya instaladas. */
-export const CEDULAS_VERSION = 8;
+export const CEDULAS_VERSION = 9;
 export const CEDULA_PREFIX = 'cedula-rec-';
 export const cedulaTemplateId = (no: number) => `${CEDULA_PREFIX}${no}`;
 
@@ -140,8 +140,12 @@ export const cedulaDescription = (c: CedulaRecorrido) =>
 
 export const paradaLabel = (c: CedulaRecorrido, i: number) => {
   const p = c.paradas[i];
-  return `(${i + 1}) ${p.llegada} · ${p.seccion} ${p.tipos} · ${p.ubicacion}`;
+  return `(${i + 1}) ${p.seccion} ${p.tipos} · ${p.ubicacion}`;
 };
+
+/** Ruta de sección a sección (sin los tramos de salida y regreso a la JDE), igual que el croquis. */
+export const rutaTexto = (c: { paradas: { seccion: string; tipos: string }[] }) =>
+  c.paradas.map((p, i) => `(${i + 1}) ${p.seccion} ${p.tipos}`).join(' → ');
 
 export function cedulaFields(c: CedulaRecorrido): FormField[] {
   const fields: FormField[] = [
@@ -184,7 +188,7 @@ export function cedulaFields(c: CedulaRecorrido): FormField[] {
     section(
       'sec_casillas',
       '3. Secciones y casillas programadas',
-      `Orden de visita con hora programada de llegada. Total: ${c.totalCasillas} casillas (B ${c.desglose.B}, C ${c.desglose.C}, E ${c.desglose.E}, S ${c.desglose.S}).`,
+      `Orden de visita. Total: ${c.totalCasillas} casillas (B ${c.desglose.B}, C ${c.desglose.C}, E ${c.desglose.E}, S ${c.desglose.S}).`,
     ),
   );
   c.paradas.forEach((p, i) => {
@@ -196,7 +200,7 @@ export function cedulaFields(c: CedulaRecorrido): FormField[] {
         label: paradaLabel(c, i),
         required: true,
         options: RESULTADO_PARADA,
-        help: [p.tipoLugar !== 'Sin horario' ? `${p.tipoLugar} ${p.horario}` : '', p.fueraHorario ? `Atención: termina ${p.fueraHorario} min después de la salida de la escuela` : ''].filter(Boolean).join(' · ') || undefined,
+        help: p.tipoLugar !== 'Sin horario' ? `${p.tipoLugar} ${p.horario}` : undefined,
       },
       {
         id: `parada_${n}_domicilio`,
@@ -207,7 +211,7 @@ export function cedulaFields(c: CedulaRecorrido): FormField[] {
         defaultValue: p.domicilio,
         help: 'Prellenado con el domicilio programado. Corrígelo o agrega las manzanas seccionales cuando las tengas verificadas.',
       },
-      { id: `parada_${n}_hora`, type: 'time', label: `Hora de llegada (${p.seccion} ${p.tipos})`, required: false, defaultValue: p.llegada, help: 'Programada; cámbiala por la hora real.' },
+      { id: `parada_${n}_hora`, type: 'time', label: `Hora de llegada (${p.seccion} ${p.tipos})`, required: false, help: 'Hora real de llegada.' },
       { id: `parada_${n}_obs`, type: 'text', label: `Observaciones (${p.seccion} ${p.tipos})`, required: false, maxLength: 200 },
     );
     for (let k = 1; k <= FOTOS_POR_PARADA; k++)

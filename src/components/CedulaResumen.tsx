@@ -31,14 +31,14 @@ export function CedulaResumen({ c }: { c: CedulaRecorrido }) {
         {c.paradas.map((p, i) => (
           <li key={i}>
             <span className="font-medium">
-              ({i + 1}) {p.llegada} · {p.seccion} {p.tipos}
+              ({i + 1}) {p.seccion} {p.tipos}
             </span>{' '}
             <span className="text-slate-600">{p.ubicacion}</span>
           </li>
         ))}
       </ol>
       <p className="mt-2 text-xs text-slate-500">
-        Ya vienen llenas las horas, la distancia y el técnico; solo cámbialas si fueron distintas. Falta capturar: camioneta, asistencia, nombres de vocalía y consejería,
+        Ya vienen llenas las horas de salida y conclusión, la distancia y el técnico; solo cámbialas si fueron distintas. Falta capturar: camioneta, asistencia, nombres de vocalía y consejería,
         resultado de cada parada, resultados, observaciones y firmas.
       </p>
     </details>
