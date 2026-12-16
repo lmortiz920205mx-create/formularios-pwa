@@ -23,7 +23,7 @@ var HOJA_BORRADAS = 'Borradas';
 var DIAS_SESION = 30;
 var MAX_INTENTOS = 5;
 var BLOQUEO_SEG = 600;
-var TOES = ['Luis Jesús Méndez Ortiz', 'Derian Eli Luna Mariano', 'Ernesto de Jesús Lara Ramos', 'David Blanco Dionisio'];
+var TOES = ['Luis Jesús Méndez Ortiz', 'Derian Eli Luna Mariano', 'Ernesto de Jesús Ramos Lara', 'David Blanco Dionisio'];
 var FIJAS = ['ID', 'Revisión', 'Técnico', 'Capturada', 'Recibida', 'Archivos'];
 
 // ------------------------------------------------------------------ Menú de la hoja

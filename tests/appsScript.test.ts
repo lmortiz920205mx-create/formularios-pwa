@@ -177,7 +177,7 @@ const payload = (id: string, revision = 0, extra: Record<string, unknown> = {}) 
 test('Apps Script: contraseña, sesión, guardado en hoja y Drive, ediciones sin duplicar', () => {
   const { post, sheets, files, asignar } = entorno();
   const usuarios = sheets.get('Usuarios')!.rows.map((r) => r[0]);
-  assert.deepEqual(usuarios.slice(1), ['Luis Jesús Méndez Ortiz', 'Derian Eli Luna Mariano', 'Ernesto de Jesús Lara Ramos', 'David Blanco Dionisio', 'Administrador']);
+  assert.deepEqual(usuarios.slice(1), ['Luis Jesús Méndez Ortiz', 'Derian Eli Luna Mariano', 'Ernesto de Jesús Ramos Lara', 'David Blanco Dionisio', 'Administrador']);
 
   assert.equal(post({ accion: 'login', nombre: 'Derian Eli Luna Mariano', password: 'x' }).status, 403); // sin contraseña asignada
   asignar('Derian Eli Luna Mariano', 'secreta1');
@@ -238,11 +238,11 @@ test('Apps Script: bloquea tras 5 intentos fallidos y rechaza usuarios dados de 
   for (let i = 0; i < 5; i++) post({ accion: 'login', nombre: 'David Blanco Dionisio', password: 'mal' });
   assert.equal(post({ accion: 'login', nombre: 'David Blanco Dionisio', password: 'clave123' }).status, 429);
 
-  asignar('Ernesto de Jesús Lara Ramos', 'clave456');
-  const ses = post({ accion: 'login', nombre: 'Ernesto de Jesús Lara Ramos', password: 'clave456' });
+  asignar('Ernesto de Jesús Ramos Lara', 'clave456');
+  const ses = post({ accion: 'login', nombre: 'Ernesto de Jesús Ramos Lara', password: 'clave456' });
   assert.equal(ses.ok, true);
   const u = sheets.get('Usuarios')!;
-  u.rows[u.rows.findIndex((r) => r[0] === 'Ernesto de Jesús Lara Ramos')][4] = 'NO';
+  u.rows[u.rows.findIndex((r) => r[0] === 'Ernesto de Jesús Ramos Lara')][4] = 'NO';
   assert.equal(post({ accion: 'enviar', token: ses.token, payload: payload('b1') }).status, 403);
 });
 

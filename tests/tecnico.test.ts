@@ -25,7 +25,7 @@ test('cada técnico ve solo sus cédulas programadas; la cédula en blanco y otr
 });
 
 test('los 4 TOE tienen perfil; cada uno ve solo sus respuestas (y las anteriores sin técnico)', () => {
-  for (const n of ['Luis Jesús Méndez Ortiz', 'Derian Eli Luna Mariano', 'Ernesto de Jesús Lara Ramos', 'David Blanco Dionisio']) assert.ok(TECNICOS.includes(n), n);
+  for (const n of ['Luis Jesús Méndez Ortiz', 'Derian Eli Luna Mariano', 'Ernesto de Jesús Ramos Lara', 'David Blanco Dionisio']) assert.ok(TECNICOS.includes(n), n);
   assert.equal(TECNICOS.length, 4);
   assert.ok(respuestaDelTecnico('David Blanco Dionisio', 'David Blanco Dionisio'));
   assert.ok(!respuestaDelTecnico('David Blanco Dionisio', 'Derian Eli Luna Mariano'));
